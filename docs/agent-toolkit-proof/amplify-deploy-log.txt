@@ -53,7 +53,7 @@ The change reaches all visitors in about 5 to 10 seconds.
 / /dashboard /jobs /invoices /shop /login /s/fort-worth-craft /api/health -> all HTTP 200
 /api/health -> {ok:true, backend:true, bedrock:true, s3:true}
 Anonymous (publishable key) SELECT on all 9 tables -> 42501 permission denied; anonymous INSERT into shops -> 42501
-Browser E2E on live URL: demo login+estimate+lead OK; real sign-up -> shop created (RLS insert) -> S3 presigned PUT 200 -> estimate (rate-card fallback) -> lead via service_role -> owner board shows lead + private S3 photo via signed URL -> Accept into Job OK; 0 console errors, 0 HTTP 5xx
+Browser E2E on live URL: demo login+estimate+lead OK; real sign-up -> shop created (RLS insert) -> S3 presigned PUT 200 -> estimate (rate-card fallback) -> lead via service_role -> owner board shows lead + private S3 photo via signed URL -> Accept Job OK; 0 console errors, 0 HTTP 5xx
 
 ## v2 upgrade deploys (2026-12-13 09:32 CST, region us-east-2, preview only)
 $ aws amplifygen3 deploy --region us-east-2   # v2 features + incremental migration

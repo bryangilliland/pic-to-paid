@@ -17,7 +17,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
   ]);
   if (!job && !lead) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const shopId = ((job ?? lead) as { shop_id: string }).shop_id;
-  const { data: shop } = await svc.from("shops").select("name,city,phone,tagline,logo_url,brand_color,trade").eq("id", shopId).maybeSingle();
+  const { data: shop } = await svc.from("shops").select("name,city,phone,email,tagline,logo_url,brand_color,trade").eq("id", shopId).maybeSingle();
   let invoice: Invoice | null = null, payments: Payment[] = [];
   if (job) {
     const { data: inv } = await svc.from("invoices").select("*").eq("job_id", (job as Job).id).maybeSingle();

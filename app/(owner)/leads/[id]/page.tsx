@@ -60,7 +60,7 @@ export default function LeadPage() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
-              <button className="btn-primary" disabled={!(q > 0)}>Accept into Job</button>
+              <button className="btn-primary" disabled={!(q > 0)}>Accept Job</button>
               <button type="button" className="btn-ghost" onClick={() => { declineLead(lead.id); flush().then(() => router.push("/jobs")); }}>Decline</button>
             </div>
           </form>

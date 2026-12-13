@@ -51,7 +51,7 @@ export default function Home() {
             <p className="text-xs text-muted">Photo in → ballpark in seconds → confirmation + tracking QR to the customer</p>
             <div className="flex items-end justify-between rounded-xl bg-cream p-3">
               <div><p className="label">Ballpark</p><p className="font-display text-3xl font-semibold">$240 – $725</p></div>
-              <span className="btn-navy pointer-events-none">Accept into Job</span>
+              <span className="btn-navy pointer-events-none">Accept Job</span>
             </div>
           </div>
         </div>

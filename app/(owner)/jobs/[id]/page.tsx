@@ -9,6 +9,8 @@ import { MarginBar, StatusChip, Empty } from "@/components/ui";
 import { Photo } from "@/components/Photo";
 import { ReceiptScanner } from "@/components/ReceiptScanner";
 import { TrackerCard } from "@/components/TrackerCard";
+import { InvoicePdfModal } from "@/components/InvoicePdfModal";
+import { invoiceDocFromDb, type InvoiceDoc } from "@/lib/invoice-pdf";
 
 export default function JobPage() {
   const { id } = useParams<{ id: string }>();
@@ -21,6 +23,7 @@ export default function JobPage() {
   const [mq, setMq] = useState("1");
   const [mc, setMc] = useState("");
   const [editQuote, setEditQuote] = useState<string | null>(null);
+  const [pdfDoc, setPdfDoc] = useState<InvoiceDoc | null>(null);
   const db = s.db;
   if (!db) return null;
   const job = db.jobs.find((j) => j.id === id);
@@ -44,7 +47,8 @@ export default function JobPage() {
         <div className="flex flex-wrap gap-2">
           {job.status === "quoted" && <button className="btn-primary" onClick={() => s.startJob(job.id)}>Start Work</button>}
           {job.status === "in_progress" && <button className="btn-primary" onClick={async () => { s.completeJob(job.id); await s.flush(); router.push("/invoices"); }}>Mark Complete & Invoice</button>}
-          {invoice && <Link className="btn-navy" href="/invoices">View {invoice.number} →</Link>}
+          {invoice && <button className="btn-navy" onClick={() => setPdfDoc(invoiceDocFromDb(db, invoice, job, window.location.origin))}>View Invoice</button>}
+          {invoice && <Link className="btn-ghost" href="/invoices">{invoice.number} · follow-ups →</Link>}
         </div>
       </div>
 
@@ -119,6 +123,7 @@ export default function JobPage() {
         </div>
       </div>
       <div className="grid gap-5 lg:grid-cols-3"><TrackerCard db={db} job={job} /></div>
+      <InvoicePdfModal doc={pdfDoc} onClose={() => setPdfDoc(null)} />
     </div>
   );
 }

@@ -119,7 +119,7 @@ if (WHICH !== 'demo') try {
   log('[cloud] unknown token ->', anon)
   // owner accepts, starts, scans receipt, completes, records payment
   await q.goto(BASE + '/jobs'); await q.reload(); await q.getByText('Real Customer').first().waitFor({ timeout: 20000 })
-  await q.getByText('Real Customer').first().click(); await q.getByRole('button', { name: 'Accept into Job' }).click(); await q.waitForURL('**/jobs/*')
+  await q.getByText('Real Customer').first().click(); await q.getByRole('button', { name: 'Accept Job' }).click(); await q.waitForURL('**/jobs/*')
   await q.getByRole('button', { name: 'Start Work' }).click(); await q.waitForTimeout(1200)
   await receipt(q, 'cloud')
   const rimg = await q.locator('img[alt="Receipt"]').first().evaluate((i) => i.complete && i.naturalWidth > 0).catch(() => false)

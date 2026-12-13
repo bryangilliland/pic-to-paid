@@ -67,7 +67,7 @@ if (outcome === 'dashboard') {
   await q.screenshot({ path: OUT + 'live-cloud-board.png', fullPage: true })
   const imgOk = await q.evaluate(() => Array.from(document.images).filter(i => i.src.includes('amazonaws.com')).every(i => i.complete && i.naturalWidth > 0))
   log('private S3 photo renders via signed URL:', imgOk)
-  await q.getByText('Real Customer').first().click(); await q.getByRole('button', { name: 'Accept into Job' }).click(); await q.waitForURL('**/jobs/*'); log('accepted into job (RLS write ok)')
+  await q.getByText('Real Customer').first().click(); await q.getByRole('button', { name: 'Accept Job' }).click(); await q.waitForURL('**/jobs/*'); log('accepted job (RLS write ok)')
   await ctx3.close()
 }
 await browser.close()

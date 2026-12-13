@@ -7,12 +7,15 @@ import { TRACK_STAGES, trackerView, type TrackerView } from "@/lib/tracker";
 import { longDate, usd } from "@/lib/format";
 import { ShopLogo } from "@/components/ShopLogo";
 import { Footer } from "@/components/Footer";
+import { InvoicePdfModal } from "@/components/InvoicePdfModal";
+import { invoiceDocFromTracker, type InvoiceDoc } from "@/lib/invoice-pdf";
 
 export default function TrackPage() {
   const { token } = useParams<{ token: string }>();
   const { ready, demoDb } = useStore();
   const [view, setView] = useState<TrackerView | null>(null);
   const [missing, setMissing] = useState(false);
+  const [pdfDoc, setPdfDoc] = useState<InvoiceDoc | null>(null);
 
   useEffect(() => {
     if (!ready) return;
@@ -85,9 +88,11 @@ export default function TrackPage() {
           {view.invoice && <div className="flex justify-between gap-3 px-5 py-3"><span>{view.invoice.status === "paid" ? "Paid in full" : "Balance due"}</span><b className="tabular-nums" style={{ color: view.invoice.status === "paid" ? "#2f6b4f" : color }}>{view.invoice.status === "paid" ? `✓ ${view.invoice.paid_at ? longDate(view.invoice.paid_at) : ""}` : usd(balance, true)}</b></div>}
           {view.note && <p className="px-5 py-3 text-xs text-muted">Your note: “{view.note}”</p>}
         </div>
+        {view.invoice && <button className="btn w-full border-2 py-3" style={{ borderColor: color, color }} onClick={() => setPdfDoc(invoiceDocFromTracker(view, token, window.location.origin))}>View Invoice</button>}
         {view.shop.phone && <a href={`tel:${view.shop.phone}`} className="btn w-full py-3 text-white" style={{ background: color }}>Call {view.shop.name}</a>}
       </main>
       <Footer />
+      <InvoicePdfModal doc={pdfDoc} onClose={() => setPdfDoc(null)} />
     </div>
   );
 }

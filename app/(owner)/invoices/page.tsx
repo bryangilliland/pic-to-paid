@@ -8,12 +8,15 @@ import { EmailPreview } from "@/components/EmailPreview";
 import { Modal, Stat } from "@/components/ui";
 import type { Invoice, Message } from "@/lib/types";
 import { EmailCard } from "@/components/EmailCard";
+import { InvoicePdfModal } from "@/components/InvoicePdfModal";
+import { invoiceDocFromDb, type InvoiceDoc } from "@/lib/invoice-pdf";
 import { invoiceVars, reminderTemplate, render, trackUrl } from "@/lib/templates";
 
 export default function Invoices() {
   const { db, nowMs, recordPayment } = useStore();
   const [preview, setPreview] = useState<string | null>(null);
   const [msgView, setMsgView] = useState<Message | null>(null);
+  const [pdfDoc, setPdfDoc] = useState<InvoiceDoc | null>(null);
   const [paying, setPaying] = useState<Invoice | null>(null);
   const [amt, setAmt] = useState("");
   const [method, setMethod] = useState("Zelle");
@@ -67,7 +70,10 @@ export default function Invoices() {
             <button className="font-semibold text-rust underline underline-offset-2" onClick={() => setMsgView(m)}>Preview email</button>
           </div>
         ))}
-        {inv.status === "unpaid" && <div className="flex justify-end"><button className="btn-primary" onClick={() => { setPaying(inv); setAmt(String(bal)); }}>Record Payment</button></div>}
+        <div className="flex flex-wrap justify-end gap-2">
+          {job && <button className="btn-navy" onClick={() => setPdfDoc(invoiceDocFromDb(db, inv, job, window.location.origin))}>View Invoice</button>}
+          {inv.status === "unpaid" && <button className="btn-primary" onClick={() => { setPaying(inv); setAmt(String(bal)); }}>Record Payment</button>}
+        </div>
       </div>
     );
   };
@@ -112,6 +118,7 @@ export default function Invoices() {
       <Modal open={!!rem} onClose={() => setPreview(null)} title={rem ? `Day ${rem.stage} reminder` : ""}>
         {rem && <EmailPreview r={rem} live={live} to={`${remJob?.customer_name ?? ""} <${remJob?.customer_contact ?? ""}>`} from={`${db.shop.name} <${db.shop.email}>`} />}
       </Modal>
+      <InvoicePdfModal doc={pdfDoc} onClose={() => setPdfDoc(null)} />
       <Modal open={!!paying} onClose={() => setPaying(null)} title={`Record payment · ${paying?.number ?? ""}`}>
         {paying && (
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const v = Number(amt); if (v > 0) { recordPayment(paying.id, Math.min(v, balanceOf(db, paying)), method); setPaying(null); } }}>

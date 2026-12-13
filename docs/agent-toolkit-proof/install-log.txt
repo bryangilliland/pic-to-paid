@@ -39,3 +39,8 @@ Using an AI coding agent? Install the Amplify Gen 3 skill so the agent knows the
   aws agent-toolkit add-skill --skill-name aws-amplify
 {"ok": true, "data": {"app": "photo-to-paid", "type": "fullstack", "config": "amplify.jsonc (created)", "path": "/workspace/photo-to-paid", "client_sdk": "installed @aws-amplifygen3/backend-client-js, @aws-amplifygen3/auth-js, @aws-amplifygen3/postgrest-js, @aws-amplifygen3/db-js", "gitignore": ".gitignore (added /.amplify/)"}, "next_steps": ["Add SQL files to migrations/", "aws amplifygen3 local run", "aws amplifygen3 deploy"]}
 
+
+# --- Rename note (Dec 13, 2026) ---
+# The project was renamed from Photo-to-Paid to Pic-to-Paid at Bryan's request.
+# The entries above are the original, unedited install output, kept as captured on Dec 12, 2026.
+# The app is now /workspace/pic-to-paid and amplify.jsonc names the app "pic-to-paid".

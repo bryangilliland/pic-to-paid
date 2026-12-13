@@ -31,7 +31,7 @@ export default function Home() {
         <div>
           <p className="kicker">For Main Street trade shops · Fort Worth, TX</p>
           <h1 className="mt-3 text-4xl font-semibold leading-[1.05] sm:text-6xl">From a phone photo<br />to a <span className="text-rust">paid invoice.</span></h1>
-          <p className="mt-5 max-w-xl text-lg text-muted">Photo-to-Paid gives welders, handymen and small fab shops one simple loop: quote from a picture, track the job, follow up politely, and see where the cash really is.</p>
+          <p className="mt-5 max-w-xl text-lg text-muted">Pic-to-Paid gives welders, handymen and small fab shops one simple loop: quote from a picture, track the job, follow up politely, and see where the cash really is.</p>
           <div className="mt-7 flex flex-wrap gap-3">
             <button onClick={demo} className="btn-primary px-6 py-3 text-base">1-click Demo Login →</button>
             <Link href={`/s/${DEMO_SLUG}`} className="btn-ghost px-6 py-3 text-base">Try the customer side</Link>

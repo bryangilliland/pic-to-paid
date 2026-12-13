@@ -1,6 +1,6 @@
-# Photo-to-Paid
+# Pic-to-Paid
 
-**From a customer's phone photo to a paid invoice.** Photo-to-Paid is a trade-agnostic web app for Main Street shops (welders, handymen, small fab shops, any trade). One simple loop:
+**From a customer's phone photo to a paid invoice.** Pic-to-Paid is a trade-agnostic web app for Main Street shops (welders, handymen, small fab shops, any trade). One simple loop:
 
 1. **Pic-to-Quote.** The customer scans the shop's QR code, snaps a photo, adds a note and gets an honest ballpark range. Amazon Bedrock vision *sizes* the job (hours + raw materials), and **the shop's own rate card prices it**, so the AI never invents a price.
 2. **Accept & Track.** Leads → Quoted → In Progress → Complete → Paid. Accept a lead into a job, run a start/stop timer or log hours, add materials, and watch **live profit and margin** (`Quote − Labor cost − Materials`).
@@ -28,7 +28,7 @@ EventBridge Scheduler (daily) ──► Lambda infra/reminder-scheduler → back
 | Piece | Where |
 |---|---|
 | Amplify Gen 3 app config | `amplify.jsonc` (Next.js adapter build, `backend` block on) |
-| Schema + RLS | `migrations/20261213040000_photo_to_paid_schema.sql`: `shops, leads, jobs, time_entries, materials, invoices, payments, reminders, files`. Each table has an owner column, RLS and owner-only policies |
+| Schema + RLS | `migrations/20261213040000_pic_to_paid_schema.sql`: `shops, leads, jobs, time_entries, materials, invoices, payments, reminders, files`. Each table has an owner column, RLS and owner-only policies |
 | Browser data layer | `lib/store.tsx` (one store, two adapters: `demo` = localStorage, `cloud` = `lib/cloud.ts` Data API) |
 | Estimate | `app/api/estimate/route.ts`, `lib/server/bedrock.ts`, `lib/estimator.ts` |
 | Photos | `app/api/upload` (presigned PUT), `app/api/photo-url` (signed GET only if RLS shows the owner a lead/job using it) |
@@ -62,7 +62,7 @@ aws sso login            # or: aws login
 aws amplifygen3 app list # verify credentials
 
 # 1. Create the app + backend and apply migrations (first CLI deploy creates the backend)
-aws amplifygen3 create --name photo-to-paid
+aws amplifygen3 create --name pic-to-paid
 aws amplifygen3 deploy                      # → preview URL from the "Visit:" line
 
 # 2. Photos: an S3 bucket + integration (exposes BUCKET_NAME / BUCKET_REGION to server code)

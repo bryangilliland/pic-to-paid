@@ -16,7 +16,7 @@ export function Brand({ href = "/", dark = false }: { href?: string; dark?: bool
     <Link href={href} className="flex items-center gap-2.5">
       <Mark className="h-9 w-9 rounded-lg ring-1 ring-line" />
       <span className="leading-tight">
-        <span className={`block font-display text-lg font-semibold ${dark ? "text-cream" : "text-navy"}`}>Photo-to-Paid</span>
+        <span className={`block font-display text-lg font-semibold ${dark ? "text-cream" : "text-navy"}`}>Pic-to-Paid</span>
         <span className={`block text-[11px] font-medium uppercase tracking-[0.16em] ${dark ? "text-cream/60" : "text-muted"}`}>by CodeyWorks</span>
       </span>
     </Link>

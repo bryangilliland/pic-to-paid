@@ -8,7 +8,7 @@ const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], dis
 const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Photo-to-Paid · by CodeyWorks",
+  title: "Pic-to-Paid · by CodeyWorks",
   description: "From a customer's phone photo to a paid invoice. AI ballpark quotes, job tracking, polite payment follow-ups and a live cash view for Main Street trade shops.",
 };
 export const viewport: Viewport = { themeColor: "#132238" };

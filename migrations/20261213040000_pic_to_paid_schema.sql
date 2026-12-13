@@ -1,4 +1,4 @@
--- Photo-to-Paid schema: every table is owned by one shop owner (Better Auth user).
+-- Pic-to-Paid schema: every table is owned by one shop owner (Better Auth user).
 -- Each table: owner column (text, default auth.uid()), RLS on, owner-only policies, grant to authenticated.
 -- Public customers never touch the Data API: lead intake runs in a server route as service_role.
 

@@ -1,5 +1,5 @@
 {
-  "name": "photo-to-paid-reminder-scheduler",
+  "name": "pic-to-paid-reminder-scheduler",
   "private": true,
   "type": "module",
   "dependencies": {

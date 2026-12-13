@@ -1,4 +1,4 @@
-// Photo-to-Paid reminder scheduler — runs daily from Amazon EventBridge Scheduler.
+// Pic-to-Paid reminder scheduler — runs daily from Amazon EventBridge Scheduler.
 // A scheduled run has no signed-in user, so it calls the Amplify backend as service_role
 // (SigV4-signed with the function's execution role; no secret key in code).
 import { createClient } from '@aws-amplifygen3/backend-client-js'

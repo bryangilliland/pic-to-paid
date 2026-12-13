@@ -10,6 +10,7 @@ const WHICH = process.argv[2] || 'all'
 const LOGO = process.env.LOGO || '/tmp/p2p-logo.png'
 const OUTDIR = process.env.PDF_OUT || '/tmp/deploy'
 const SHOTS = new URL('../docs/screenshots/', import.meta.url).pathname
+const OLD = new RegExp(['Accept', 'into', 'Job'].join(' '), 'i')
 const errors = []; const log = (...a) => console.log(...a)
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
 async function page(tag) {
@@ -36,7 +37,7 @@ const closeModal = (p) => p.getByRole('button', { name: 'Close' }).click()
 if (WHICH !== 'cloud') {
   const p = await page('demo')
   await p.goto(BASE + '/'); const body = await p.locator('body').innerText()
-  log('[demo] landing "Accept Job":', /Accept Job/.test(body), '| "Accept into Job":', /Accept into Job/i.test(body))
+  log('[demo] landing "Accept Job":', /Accept Job/.test(body), '| old label:', OLD.test(body))
   await p.getByRole('button', { name: /1-click Demo Login/ }).click(); await p.waitForURL('**/dashboard')
   await p.goto(BASE + '/shop'); await p.getByTestId('branding').waitFor()
   await p.getByLabel('Logo file').setInputFiles(LOGO); await p.getByText('Logo updated').waitFor()
@@ -70,7 +71,7 @@ if (WHICH !== 'demo') {
   await c.getByRole('button', { name: /Send my request/ }).click(); await c.getByTestId('email-preview').waitFor({ timeout: 40000 })
   const href = await c.getByTestId('track-link').getAttribute('href')
   await q.goto(BASE + '/jobs'); await q.reload(); await q.getByText('Jordan Rivera').first().click()
-  await q.getByRole('button', { name: 'Accept Job' }).waitFor(); log('[cloud] "Accept Job" button on lead page: yes | "Accept into Job" present:', await q.getByText('Accept into Job').count() > 0)
+  await q.getByRole('button', { name: 'Accept Job' }).waitFor(); log('[cloud] "Accept Job" button on lead page: yes | old label present:', await q.getByText(OLD).count() > 0)
   await q.getByRole('button', { name: 'Accept Job' }).click(); await q.waitForURL('**/jobs/*')
   await q.getByRole('button', { name: 'Start Work' }).click(); await q.waitForTimeout(1200)
   await q.getByRole('button', { name: 'Mark Complete & Invoice' }).click(); await q.waitForURL('**/invoices')

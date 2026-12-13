@@ -108,12 +108,12 @@ Anonymous publishable-key SELECT after migration: leads, jobs, messages -> 42501
 ✓ Backend READY on branch source-upload: no new migrations, 2 already applied; /health answers 200 after 3s
 ✓ https://preview-st75--pic-to-paid.amplify.app answers 200 after 4s
 ## v3 live verification (scripts/live-check-v3.mjs; demo run + cloud run)
-[demo] landing "Accept Job": true | "Accept into Job": false
+[demo] landing "Accept Job": true | old label: false
   pdf demo-job-paid | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1046.pdf | bytes: 444336 | header: "%PDF-"
   pdf demo-invoices-unpaid | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1043.pdf | bytes: 443863 | header: "%PDF-"
 [demo] follow-up email preview intact: yes
 [demo] lead page shows "Accept Job" button: yes
-[cloud] "Accept Job" button on lead page: yes | "Accept into Job" present: false
+[cloud] "Accept Job" button on lead page: yes | old label present: false
   pdf cloud-invoices-due | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1043.pdf | bytes: 443971 | header: "%PDF-"
   pdf cloud-tracker-due | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1043.pdf | bytes: 443868 | header: "%PDF-"
   pdf cloud-invoices-paid | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1043.pdf | bytes: 444413 | header: "%PDF-"

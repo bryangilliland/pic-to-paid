@@ -81,7 +81,7 @@ if (WHICH !== 'demo') {
   await q.getByRole('button', { name: 'Record Payment' }).first().click(); await q.getByRole('button', { name: /^Record \$/ }).click(); await q.waitForTimeout(1500)
   await q.getByRole('button', { name: /Paid \(/ }).click()
   await q.getByRole('button', { name: 'View Invoice' }).first().click(); await grabPdf(q, 'cloud-invoices-paid'); await closeModal(q)
-  await q.getByRole('link', { name: /Job Board/ }).click(); await q.getByText('Jordan Rivera').first().click(); await q.waitForURL('**/jobs/*')
+  await q.getByRole('link', { name: /Job Board/ }).click(); await q.getByRole('heading', { name: 'Job Board' }).waitFor(); await q.getByText('Jordan Rivera').first().waitFor({ timeout: 20000 }); await q.waitForTimeout(500); await q.getByText('Jordan Rivera').first().click(); await q.waitForURL(/\/jobs\/[0-9a-f-]{36}/, { timeout: 20000 })
   await q.getByRole('button', { name: 'View Invoice' }).click(); await grabPdf(q, 'cloud-job-paid'); await closeModal(q)
 }
 await browser.close()

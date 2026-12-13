@@ -98,3 +98,23 @@ ThrottlingException: Too many tokens per day, please wait before trying again.  
 [cloud] tracker after payment: Current stage: Paid
 RESULT: 0 console errors, 0 HTTP 5xx
 Anonymous publishable-key SELECT after migration: leads, jobs, messages -> 42501 permission denied (tracking tokens are not readable anonymously; /track uses a server route as service_role)
+
+## v3 deploy (2026-12-13 10:14 CST, us-east-2 preview only): Accept Job rename + branded invoice PDF
+✓ Files uploaded in 1.1s
+  ✓ Migrations applied in 6.9s (0 applied, 2 skipped)
+  ✓ Built in 25s
+  ✓ Deployed in 7.7s
+  ✓ Deployment succeeded! (41s)
+✓ Backend READY on branch source-upload: no new migrations, 2 already applied; /health answers 200 after 3s
+✓ https://preview-st75--pic-to-paid.amplify.app answers 200 after 4s
+## v3 live verification (scripts/live-check-v3.mjs; demo run + cloud run)
+[demo] landing "Accept Job": true | "Accept into Job": false
+  pdf demo-job-paid | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1046.pdf | bytes: 444336 | header: "%PDF-"
+  pdf demo-invoices-unpaid | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1043.pdf | bytes: 443863 | header: "%PDF-"
+[demo] follow-up email preview intact: yes
+[demo] lead page shows "Accept Job" button: yes
+[cloud] "Accept Job" button on lead page: yes | "Accept into Job" present: false
+  pdf cloud-invoices-due | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1043.pdf | bytes: 443971 | header: "%PDF-"
+  pdf cloud-tracker-due | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1043.pdf | bytes: 443868 | header: "%PDF-"
+  pdf cloud-invoices-paid | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1043.pdf | bytes: 444413 | header: "%PDF-"
+cloud re-run after script fix: all 4 cloud PDFs generated, %PDF- header, 0 console errors, 0 HTTP 5xx

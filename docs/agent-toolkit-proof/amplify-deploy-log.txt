@@ -118,3 +118,56 @@ Anonymous publishable-key SELECT after migration: leads, jobs, messages -> 42501
   pdf cloud-tracker-due | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1043.pdf | bytes: 443868 | header: "%PDF-"
   pdf cloud-invoices-paid | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1043.pdf | bytes: 444413 | header: "%PDF-"
 cloud re-run after script fix: all 4 cloud PDFs generated, %PDF- header, 0 console errors, 0 HTTP 5xx
+
+## Production deploy (2026-12-13 10:37 CST, us-east-2) - approved by Bryan
+$ aws amplifygen3 integration connect s3 --name p2p-photos --env production / connect bedrock --name p2p-vision --env production
+$ aws amplifygen3 deploy --env production
+✓ Files uploaded in 1.1s
+  ✓ Migrations applied in 23s (2 applied)
+  ✓ Built in 27s
+  ✓ Deployed in 9.9s
+  ✓ Deployment succeeded! (1m 02s)
+  Visit:    https://pic-to-paid.amplify.app
+✓ Backend READY on branch production: 2 migrations applied (newest 20261213153000_branding_tracking_receipts); /health answers 200 after 1s
+✓ https://pic-to-paid.amplify.app answers 200 after 1s
+(redeployed once with the invoice-logo CORS fix)
+✓ Backend READY on branch production: no new migrations, 2 already applied; /health answers 200
+✓ https://pic-to-paid.amplify.app answers 200
+S3 CORS AllowedOrigins: https://pic-to-paid.amplify.app, https://preview-st75--pic-to-paid.amplify.app, https://*.amplify.app, localhost
+Production anonymous publishable-key SELECT on all 10 tables -> 42501; anonymous INSERT shops -> 42501
+Routes / /dashboard /jobs /invoices /shop /s/fort-worth-craft /api/health /login -> 200; /api/health {backend,bedrock,s3: true}
+## Production Playwright (live-check-v2 all + live-check-v3 all)
+[demo] hero: "From a photo to invoice in no time." | banned word on page: false
+[demo] branding + template saved
+[demo] customer header uses brand color: true | banned word: false
+[demo] confirmation preview with QR: true | track url: https://pic-to-paid.amplify.app/track/<token>
+[demo] tracker: Fence repair request | Current stage: Request Received
+[demo] receipt OCR: Read by On-device OCR · 12/12/2026 | vendor="Cowtown Hardware & Supply" total=80.99 | profit 767 -> 686 (delta -81.00)
+[demo] thank-you fired: ✓ Sent · Thank you · Dec 13 · Paid in full! Thanks from Stockyards Trade & Repair, Kevin Preview email
+[cloud] signup ok
+[cloud] logo S3 PUT: 200
+[cloud] customer page brand color: true | S3 logo renders: true
+[cloud] estimate: $575 – $1,905 | Shop rate card
+[cloud] confirmation + QR: true | track: https://pic-to-paid.amplify.app/track/<token>
+[cloud] tracker: Current stage: Request Received
+[cloud] unknown token -> 404
+[cloud] receipt OCR: Read by On-device OCR · 12/12/2026 | vendor="Cowtown Hardware & Supply" total=80.99 | profit 1240 -> 1159 (delta -81.00)
+[cloud] receipt thumbnail (S3 signed) renders: true
+[cloud] tracker after start: Current stage: In Progress
+[cloud] thank-you: ✓ Sent · Thank you · Dec 13 · Thanks Real! Fence repair is paid in full Preview email
+[cloud] thank-you persisted after reload: yes
+[cloud] tracker after payment: Current stage: Paid
+RESULT: 0 console errors, 0 HTTP 5xx
+[demo] landing "Accept Job": true | old label: false
+  pdf demo-job-paid | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1046.pdf | bytes: 444308 | header: "%PDF-"
+  pdf demo-invoices-unpaid | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1043.pdf | bytes: 443835 | header: "%PDF-"
+[demo] follow-up email preview intact: yes
+[demo] lead page shows "Accept Job" button: yes
+[cloud] "Accept Job" button on lead page: yes | old label present: false
+[cloud] "Accept Job" button on lead page: yes | old label present: false
+  pdf cloud-invoices-due | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1041.pdf | bytes: 443943 | header: "%PDF-"
+  pdf cloud-tracker-due | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1041.pdf | bytes: 443840 | header: "%PDF-"
+  pdf cloud-invoices-paid | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1041.pdf | bytes: 444385 | header: "%PDF-"
+  pdf cloud-job-paid | blob url: true | open-in-tab href blob: true | download name: Invoice-INV-1041.pdf | bytes: 444385 | header: "%PDF-"
+RESULT: 0 console errors, 0 HTTP 5xx
+Cleanup: 3 QA sign-in users deleted (cascade removed their shops/rows), their S3 owners/ prefixes removed; production rows: 0 in all tables.

@@ -1,94 +1,116 @@
 # Pic-to-Paid
 
-**From a photo to invoice in no time.** Pic-to-Paid is built for skilled trades and owner-operators: plumbers, electricians, carpenters, HVAC techs, painters, handymen, fabricators, landscapers, auto/body shops. You focus on your craft; Pic-to-Paid handles quoting, job tracking, invoicing, follow-ups and cash flow.
+### 🔗 Live app: **[https://pic-to-paid.amplify.app](https://pic-to-paid.amplify.app)**: click **1-click Demo Login**, no account needed.
 
-1. **Pic-to-Quote.** The customer scans the shop's QR code, snaps a photo, adds a note and gets an honest ballpark range. Amazon Bedrock vision *sizes* the job (hours + raw materials), and **the shop's own rate card prices it**, so the AI never invents a price.
-2. **Accept & Track.** Leads → Quoted → In Progress → Complete → Paid. Accept a lead into a job, run a start/stop timer or log hours, add materials, and watch **live profit and margin** (`Quote − Labor cost − Materials`).
-3. **Automated follow-ups.** Marking a job complete creates the invoice and schedules **3 / 7 / 14-day** payment reminders written from the shop's own editable templates. An EventBridge-scheduled Lambda sends whatever is due; recording a payment cancels the rest and fires a **Paid thank-you**.
-5. **Customer confirmation + live tracker.** Every request gets a confirmation email preview with a **QR code** to `/track/[token]`, a public, branded page showing Request Received → Quoted → In Progress → Complete → Paid.
-6. **Receipt scan with OCR.** On any job, snap a receipt: Amazon Bedrock Nova Lite vision extracts vendor, date, total and line items (on-device tesseract.js OCR is the fallback). The cost lands in Materials & Costs with the receipt image, and profit updates live.
-7. **Shop branding.** Logo, accent color and tagline applied to the customer page, tracker and emails.
-4. **Live Cash View.** Cash collected, unpaid receivables by aging bucket (0–30 / 31–60 / 60+), hours worked and real net margin across all jobs.
+**From a photo to invoice in no time.** Pic-to-Paid is built for skilled trades and owner-operators: plumbers, electricians, carpenters, HVAC techs, painters, handymen, fabricators, landscapers and auto/body shops. You focus on your craft. Pic-to-Paid handles quoting, job tracking, invoicing, follow-ups and cash flow.
 
-Built for the AWS **Amplify Your Ideas** hackathon (category `#commercial-potential`) by [CodeyWorks](https://codeyworks.com), Fort Worth, TX.
+Built on **AWS Amplify Gen 3** for the AWS *Amplify Your Ideas* hackathon (`#commercial-potential`) by [CodeyWorks](https://codeyworks.com), Fort Worth, TX.
 
-> **Judges:** open the live URL and click **1-click Demo Login**. You land in a seeded shop, *Stockyards Trade & Repair, Fort Worth, TX*. Open **Shop & QR → Open customer page**, submit a sample photo, and the lead appears on your Job Board. On **Invoices**, the **Demo Clock (+3d / +7d / +14d)** fast-forwards the reminder cadence.
+![Landing page](docs/screenshots/v2-landing.png)
 
-## Architecture
+## Features
+
+| | |
+|---|---|
+| **Photo-to-quote** | The customer scans the shop's QR code, snaps a photo of the crack, leak or tear, adds a note and gets a ballpark in seconds. Amazon Bedrock (Nova Lite vision) *sizes* the job (hours + raw materials) and **the shop's own rate card prices it**, so the AI never invents a price. |
+| **Confirmation email + live tracking QR** | Every request gets a confirmation email preview with a QR code to `/track/[token]`: a public, branded page showing **Request Received → Quoted → In Progress → Complete → Paid**, the photo, quote and invoice. |
+| **Accept & track jobs** | One tap turns a lead into a job (**Accept Job**). Start/stop timer, hours and materials keep **live profit and margin** up to date. |
+| **Receipt capture + OCR** | On any job, snap or upload a receipt (or click **Try Sample Receipt**). Bedrock vision extracts vendor, date, total and line items. If Bedrock isn't available, on-device OCR (self-hosted tesseract.js) takes over. The cost lands in Materials & Costs with the receipt image attached. |
+| **Shop branding** | Logo, accent color and tagline appear on the customer page, tracker, emails and invoices. |
+| **Custom follow-ups + paid thank-you** | Marking a job complete issues the invoice and schedules **3 / 7 / 14-day** reminders written from the shop's own editable templates (`{{customer_name}}`, `{{amount}}`, `{{tracking_url}}`, …). Recording a payment cancels the rest and sends a **Paid thank-you**. |
+| **Branded PDF invoices** | **View Invoice** (job page, invoices list and the customer's tracker) builds a print-ready, letter-size PDF in the browser with the shop's colors, logo and contact details, line items, balance due or *Paid in Full*, and a tracking QR code. Open it in a new tab or download it. |
+| **Live Cash View** | Cash collected, receivables by aging bucket (0–30 / 31–60 / 60+), hours worked and real net margin. |
+
+| Customer request → confirmation + QR | Live tracker | Receipt OCR on a job |
+|---|---|---|
+| ![Confirmation](docs/screenshots/v2-confirmation-email-qr.png) | ![Tracker](docs/screenshots/v2-cloud-track-paid.png) | ![Receipt](docs/screenshots/v2-cloud-job-receipt.png) |
+
+| Branding & templates | Paid thank-you | Branded PDF invoice |
+|---|---|---|
+| ![Shop](docs/screenshots/v2-shop-branding-templates.png) | ![Thank-you](docs/screenshots/v2-paid-thank-you.png) | ![Invoice PDF](docs/screenshots/v3-invoice-pdf.png) |
+
+> **Judges:** open the live URL → **1-click Demo Login** → you're in *Stockyards Trade & Repair, Fort Worth, TX*. Try **Shop & QR → Open customer page**, send a sample photo, then follow the QR to the tracker. On a job, click **Try Sample Receipt**. On **Invoices**, use the **Demo Clock (+3d / +7d / +14d)**, **Record Payment** and **View Invoice**. **Owner sign-in → Create shop** runs everything against the real AWS backend.
+
+## AWS architecture
 
 ```
-Customer phone ──► /s/[slug]  (Next.js page, public)
-                     │  photo → /api/upload  → presigned PUT → Amazon S3 (private bucket)
-                     │  note+photo → /api/estimate → Amazon Bedrock (Converse, vision) ─┐
-                     │                                  └─ fallback: shop rate card ◄────┘
-                     └─ submit → /api/leads (server, service_role) → Amplify backend
+Customer phone ──► /s/[slug] (public)
+                     │ photo → /api/upload → presigned PUT → Amazon S3 (private bucket, Block Public Access)
+                     │ note+photo → /api/estimate → Amazon Bedrock Nova Lite (Converse, vision) ─┐
+                     │                                   └─ fallback: shop rate card ◄─────────┘
+                     └ submit → /api/leads (server, service_role) → lead + confirmation email log
+Customer QR ──► /track/[token] → /api/track/[token] (server, service_role, one row by unguessable token)
 Owner browser ──► /dashboard /jobs /invoices /shop
-                     └─ @aws-amplifygen3/backend-client-js → Data API (PostgREST) + Better Auth
-                                                            → managed Postgres, RLS per owner
+                     ├ @aws-amplifygen3/backend-client-js → Better Auth + Data API (PostgREST) → Postgres (RLS per owner)
+                     ├ receipts → /api/receipt-ocr (Bedrock vision) ─ fallback: tesseract.js in the browser
+                     └ invoice PDF → jsPDF in the browser (logo via signed S3 URL, monogram fallback)
 EventBridge Scheduler (daily) ──► Lambda infra/reminder-scheduler → backend (service_role) → reminders
 ```
 
-| Piece | Where |
-|---|---|
-| Amplify Gen 3 app config | `amplify.jsonc` (Next.js adapter build, `backend` block on) |
-| Schema + RLS | `migrations/20261213040000_pic_to_paid_schema.sql`: `shops, leads, jobs, time_entries, materials, invoices, payments, reminders, files`. Each table has an owner column, RLS and owner-only policies |
-| Browser data layer | `lib/store.tsx` (one store, two adapters: `demo` = localStorage, `cloud` = `lib/cloud.ts` Data API) |
-| Estimate | `app/api/estimate/route.ts`, `lib/server/bedrock.ts`, `lib/estimator.ts` |
-| Photos | `app/api/upload` (presigned PUT), `app/api/photo-url` (signed GET only if RLS shows the owner a lead/job using it) |
-| Public lead intake | `app/api/leads`, `app/api/shops/[slug]` (service_role, server only) |
-| Reminder scheduler | `infra/reminder-scheduler/` (Lambda + SAM `ScheduleV2`); the same rules run in-browser for the demo (`lib/reminders.ts`) |
+- **Amplify Gen 3:** hosting (Next.js adapter), managed **Postgres**, **Better Auth** email sign-in and the **Data API**, configured in `amplify.jsonc`.
+- **Schema + RLS:** `migrations/20261213040000_pic_to_paid_schema.sql` and `migrations/20261213153000_branding_tracking_receipts.sql`. Every table has an owner column, RLS, owner-only policies and grants. Anonymous clients get `42501` on every table, and public pages go through rate-limited server routes.
+- **Amazon S3** (`p2p-photos` integration): presigned PUT/GET for customer photos, logos and receipts. Owner uploads are scoped to the shop, and signed views are issued only if RLS shows the owner a row that uses the object.
+- **Amazon Bedrock** (`p2p-vision`, `us.amazon.nova-lite-v1:0`): job sizing and receipt extraction, each with a graceful fallback (rate card / on-device OCR), so the app never breaks when Bedrock is throttled or unavailable.
+- **Dual-mode data layer:** `lib/store.tsx` runs the same UI on localStorage (demo) or the Data API (cloud), with cloud writes serialized in order.
 
-**Security notes:** the publishable key is the only backend value in the browser. Service-role clients live only in server routes. Every table has RLS with `(select auth.uid()) = owner_id`. Public routes are rate limited. Shop rates for cloud estimates are read from the database, not trusted from the browser.
+## AWS Agent Toolkit proof (`aws-amplify` skill)
+
+[`docs/agent-toolkit-proof/`](docs/agent-toolkit-proof/) proves the **AWS Agent Toolkit** `aws-amplify` skill was installed and used:
+
+- [`install-log.txt`](docs/agent-toolkit-proof/install-log.txt): `aws agent-toolkit add-skill --skill-name aws-amplify` and `list-installed-skills` output
+- [`skill-install-proof.png`](docs/agent-toolkit-proof/skill-install-proof.png): terminal screenshot
+- [`installed-SKILL-header.md`](docs/agent-toolkit-proof/installed-SKILL-header.md), [`aws-skill-metadata.txt`](docs/agent-toolkit-proof/aws-skill-metadata.txt): the installed skill
+- [`amplify-deploy-log.txt`](docs/agent-toolkit-proof/amplify-deploy-log.txt): redacted preview and production deploys, integrations, RLS checks and live Playwright results
+
+The skill's rules shaped the build: `amplify.jsonc`, migrations with grants + RLS + policies (never edited once applied), the publishable key in the browser and `service_role` only on the server, typed S3/Bedrock integrations, and production deployed only after a checked preview.
 
 ## Run locally (demo mode, no AWS needed)
 
 ```bash
 npm ci
-npm run build && npm start      # http://localhost:3000
-# or: npm run dev
+npm run dev                      # http://localhost:3000
+# or: npm run build && npm start
 ```
 
-Without Amplify/AWS env vars the app runs in **demo mode**: data lives in the browser (seeded Fort Worth shop), and estimates use the shop rate card. `/api/health` shows which integrations are live.
+Without Amplify env vars the app runs in **demo mode**: data lives in the browser (a seeded Fort Worth shop), estimates use the rate card and receipts use on-device OCR. `/api/health` shows which integrations are live.
 
-End-to-end check (all 4 flows, console errors and horizontal overflow at 1440px and 390px):
+Live smoke tests (Playwright, demo + cloud):
 
 ```bash
-PLAYWRIGHT_CORE=/path/to/playwright-core BASE=http://localhost:3000 node scripts/e2e-check.mjs
+BASE=https://pic-to-paid.amplify.app PLAYWRIGHT_CORE=/path/to/playwright-core node scripts/live-check-v2.mjs all
+BASE=https://pic-to-paid.amplify.app PLAYWRIGHT_CORE=/path/to/playwright-core node scripts/live-check-v3.mjs all
 ```
 
-## Deploy on AWS Amplify (Gen 3, free Basic plan)
+## Deploy on AWS Amplify Gen 3 (free Basic plan)
 
-Prerequisites: AWS CLI v2 (2.35+, includes `aws amplifygen3`), Node 24+, an AWS account with Amplify permissions.
+Prerequisites: AWS CLI v2 with `aws amplifygen3`, Node 24+, an AWS account. Use a region where Amplify Gen 3 is available (this project runs in `us-east-2`).
 
 ```bash
-aws sso login            # or: aws login
-aws amplifygen3 app list # verify credentials
-
-# 1. Create the app + backend and apply migrations (first CLI deploy creates the backend)
+aws amplifygen3 app list                     # verify credentials
 aws amplifygen3 create --name pic-to-paid
-aws amplifygen3 deploy                      # → preview URL from the "Visit:" line
+aws amplifygen3 deploy                       # preview: applies migrations/, prints the URL
 
-# 2. Photos: an S3 bucket + integration (exposes BUCKET_NAME / BUCKET_REGION to server code)
-aws s3api create-bucket --bucket <unique-bucket> --region <region> --create-bucket-configuration LocationConstraint=<region>
-aws amplifygen3 integration connect s3 --name p2p-photos --id <unique-bucket> --env preview --env production
+# Photos: private S3 bucket + CORS (PUT/GET from your Amplify origins), then the integration
+aws s3api create-bucket --bucket <bucket> --region us-east-2 --create-bucket-configuration LocationConstraint=us-east-2
+aws s3api put-public-access-block --bucket <bucket> --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-cors --bucket <bucket> --cors-configuration file://cors.json
+aws amplifygen3 integration connect s3 --name p2p-photos --id <bucket> --env preview
+aws amplifygen3 integration connect s3 --name p2p-photos --id <bucket> --env production
 
-# 3. Bedrock vision (pin one model; call it once in the Bedrock console first)
+# Bedrock vision (Nova Lite inference profile)
 aws amplifygen3 integration connect bedrock --name p2p-vision \
-  --arn arn:aws:bedrock:us-east-1:<account>:inference-profile/us.amazon.nova-lite-v1:0 --env preview --env production
+  --arn arn:aws:bedrock:us-east-2:<account-id>:inference-profile/us.amazon.nova-lite-v1:0 --env preview
+aws amplifygen3 integration connect bedrock --name p2p-vision \
+  --arn arn:aws:bedrock:us-east-2:<account-id>:inference-profile/us.amazon.nova-lite-v1:0 --env production
 
-aws amplifygen3 deploy                      # integrations take effect on the next deploy
-aws amplifygen3 deploy --env production     # only after the preview is checked
+aws amplifygen3 deploy                       # check the preview first
+aws amplifygen3 deploy --env production      # then production
 
-# 4. Reminder scheduler (EventBridge Scheduler → Lambda), once per environment
-cd infra/reminder-scheduler && npm i
-sam deploy --guided --parameter-overrides BackendUrl=$(aws amplifygen3 backend info -e production --output json --query BackendUrl --output text)
+# Optional: EventBridge Scheduler → Lambda reminder sender
+cd infra/reminder-scheduler && npm i && sam deploy --guided
 ```
 
-Basic-plan notes: backends sleep after 5 minutes idle (wake in seconds) and **pause after 7 days of inactivity** (`aws amplifygen3 backend resume`), so keep the app warm during judging. Bedrock is billed per token (pennies per estimate with Nova Lite) and runs on new-account credits.
-
-## Hackathon proof: AWS Agent Toolkit + Amplify skill
-
-`docs/agent-toolkit-proof/` holds the install log (`aws agent-toolkit add-skill --skill-name aws-amplify`, `list-installed-skills`, `aws amplifygen3 local init --type fullstack`) and a rendered terminal screenshot. The skill's conventions (`amplify.jsonc`, migrations with grants + RLS + policies, the backend client SDK, S3/Bedrock integrations, and the scheduled-Lambda pattern) shaped this codebase.
+Basic-plan notes: backends sleep after 5 minutes idle (they wake in seconds) and **pause after 7 days of inactivity** (`aws amplifygen3 backend resume --env production`).
 
 ## License
 

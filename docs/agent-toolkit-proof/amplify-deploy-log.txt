@@ -1,0 +1,56 @@
+# Pic-to-Paid — AWS Amplify Gen 3 preview deploy log (redacted: no keys, no account id)
+# 2026-12-13 08:42 CST   region: us-east-2   IAM user: codey-deploy (credentials supplied via environment, never logged)
+
+## Note on region
+# us-east-1 / us-west-2 / eu-west-1 return an explicit Organizations SCP deny for amplifygen3:ListApps on this Free-plan account.
+# Amplify Gen 3 is served from us-east-2 (docs console: us-east-2.console.aws.amazon.com/amplifygen3), so everything below ran there.
+
+$ aws sts get-caller-identity
+{ "UserId": "AIDA…redacted", "Account": "<ACCOUNT>", "Arn": "arn:aws:iam::<ACCOUNT>:user/codey-deploy" }
+
+$ aws amplifygen3 create --name pic-to-paid
+App created; environments: preview (default), production
+
+$ aws amplifygen3 deploy   # deploy #1 (creates backend, applies migration)
+  → Queued...
+  → In progress...
+  ✓ Migrations applied in 22s (1 applied)
+  ✓ Built in 23s
+  ✓ Deployed in 8.8s
+  ✓ Deployment succeeded! (56s)
+
+DeploymentID inip4h6l50 created in Environment preview!
+  Visit:    https://preview-st75--pic-to-paid.amplify.app
+  Monitor:  https://us-east-2.console.aws.amazon.com/amplifygen3/apps/pic-to-paid/deployments/preview/inip4h6l50
+A new URL can take up to a minute to reach every edge location, so the first visitors may see intermittent errors. No action is needed.
+✓ Backend READY on branch source-upload: 1 migration applied (<ACCOUNT>00_pic_to_paid_schema); /health answers 200
+✓ https://preview-st75--pic-to-paid.amplify.app answers 200 after 1s
+
+$ aws s3api create-bucket / put-public-access-block (all 4 true) / put-bucket-encryption (AES256) / put-bucket-cors (PUT,GET,HEAD from *.amplify.app) / lifecycle (leads/ expire 90d)
+bucket: pic-to-paid-photos-2023dbb7 (us-east-2)
+
+$ aws amplifygen3 integration connect s3 --name p2p-photos --id pic-to-paid-photos-2023dbb7 --env preview
+✓ Created S3 integration 'p2p-photos'; ✓ Connected to preview
+
+$ aws bedrock-runtime converse --model-id us.amazon.nova-lite-v1:0 (test invoke)
+AccessDeniedException: Your account is currently being verified. Verification normally takes less than 2 hours.
+
+$ aws amplifygen3 integration connect bedrock --name p2p-vision --arn <inference-profile/us.amazon.nova-lite-v1:0> --env preview
+✓ Created Bedrock integration 'p2p-vision' (Model: us.amazon.nova-lite-v1:0); ✓ Connected to preview
+
+$ aws amplifygen3 deploy   # deploy #2 (picks up integrations)
+  → Queued...
+  → In progress...
+  ✓ Migrations applied in 21s (0 applied, 1 skipped)
+  ✓ Built in 12s
+  ✓ Deployed in 7.2s
+  ✓ Deployment succeeded! (42s)
+✓ Backend READY on branch source-upload: no new migrations, 1 already applied; /health answers 200
+✓ https://preview-st75--pic-to-paid.amplify.app answers 200
+The change reaches all visitors in about 5 to 10 seconds.
+
+## Live checks (scripts/live-check.mjs + curl)
+/ /dashboard /jobs /invoices /shop /login /s/fort-worth-craft /api/health -> all HTTP 200
+/api/health -> {ok:true, backend:true, bedrock:true, s3:true}
+Anonymous (publishable key) SELECT on all 9 tables -> 42501 permission denied; anonymous INSERT into shops -> 42501
+Browser E2E on live URL: demo login+estimate+lead OK; real sign-up -> shop created (RLS insert) -> S3 presigned PUT 200 -> estimate (rate-card fallback) -> lead via service_role -> owner board shows lead + private S3 photo via signed URL -> Accept into Job OK; 0 console errors, 0 HTTP 5xx

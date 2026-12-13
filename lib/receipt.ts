@@ -44,6 +44,7 @@ export function parseReceiptText(raw: string): ReceiptData {
   const skip = /sub\s*-?\s*total|total|tax|change|cash|visa|master|amex|debit|credit|card|balance|tender|due|paid|auth|items?\s*sold/i;
   const line_items = amounts.filter((a) => !skip.test(a.line) && a.n > 0 && !/^\d+\s*@/.test(a.line))
     .map((a) => ({ description: a.line.replace(MONEY, "").replace(/\s+\d+\s*@.*$/, "").replace(/[^A-Za-z0-9&/'".\- ]/g, "").trim() || "Item", amount: Math.round(a.n * 100) / 100 }))
+    .filter((l) => (l.description.match(/[A-Za-z]/g) ?? []).length >= 3)
     .slice(0, 12);
   const total = totalRow ? totalRow.n : amounts.length ? Math.max(...amounts.map((a) => a.n)) : 0;
   const summary = line_items.slice(0, 4).map((l) => l.description.replace(/\(.*\)/, "").trim()).filter(Boolean).join(", ");

@@ -50,6 +50,8 @@ interface Store {
   completeJob: (id: string) => string | null;
   recordPayment: (invoiceId: string, amount: number, method: string) => void;
   advanceClock: (days: number) => number;
+  /** Resolves when every queued cloud write has finished (await before navigating away). */
+  flush: () => Promise<void>;
   resetClock: () => void;
 }
 
@@ -98,6 +100,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const demoRef = useRef<DB | null>(null);
   const cloudRef = useRef<DB | null>(null);
   const modeRef = useRef<Mode>(null);
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
 
   const toast = useCallback((text: string, tone: Toast["tone"] = "ok") => {
     const id = uid();
@@ -131,7 +134,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const out = recipe(tx);
     if (cloud) {
       cloudRef.current = d; setCloudDb(d);
-      persistOps(ops).catch((e: Error) => toast(`Couldn't save to the cloud: ${e.message}`, "warn"));
+      // Serialize writes across commits so parents always land before children.
+      queueRef.current = queueRef.current.then(() => persistOps(ops)).catch((e: Error) => toast(`Couldn't save to the cloud: ${e.message}`, "warn"));
     } else {
       demoRef.current = d; setDemoDb(d); saveDemo(d);
     }
@@ -260,6 +264,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         toast(sent ? `Demo Clock +${days}d · ${sent} reminder${sent > 1 ? "s" : ""} sent` : `Demo Clock +${days}d · no reminders due`);
         return sent;
       },
+      flush: () => queueRef.current,
       resetClock() { commit((tx) => { tx.d.clock_offset_days = 0; }, "demo"); toast("Demo Clock reset to today"); },
     };
   }, [ready, mode, db, demoDb, toasts, toast, commit]);

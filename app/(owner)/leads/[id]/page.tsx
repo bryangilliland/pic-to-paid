@@ -8,7 +8,7 @@ import { Photo } from "@/components/Photo";
 
 export default function LeadPage() {
   const { id } = useParams<{ id: string }>();
-  const { db, acceptLead, declineLead } = useStore();
+  const { db, acceptLead, declineLead , flush } = useStore();
   const router = useRouter();
   const lead = db?.leads.find((l) => l.id === id);
   const mid = lead ? Math.round((lead.estimate_low + lead.estimate_high) / 2 / 5) * 5 : 0;
@@ -49,7 +49,7 @@ export default function LeadPage() {
               <p className="text-xs text-muted">Confidence: <b className="text-navy">{e.confidence}</b></p>
             </div>
           )}
-          <form className="card space-y-3 p-5" onSubmit={(ev) => { ev.preventDefault(); const jobId = acceptLead(lead.id, title || "New job", q); if (jobId) router.push(`/jobs/${jobId}`); }}>
+          <form className="card space-y-3 p-5" onSubmit={(ev) => { ev.preventDefault(); const jobId = acceptLead(lead.id, title || "New job", q); if (jobId) flush().then(() => router.push(`/jobs/${jobId}`)); }}>
             <h2 className="text-xl font-semibold">Review & accept</h2>
             <div><label className="label" htmlFor="t">Job title</label><input id="t" className="input" value={title} onChange={(ev) => setTitle(ev.target.value)} required /></div>
             <div>
@@ -61,7 +61,7 @@ export default function LeadPage() {
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
               <button className="btn-primary" disabled={!(q > 0)}>Accept into Job</button>
-              <button type="button" className="btn-ghost" onClick={() => { declineLead(lead.id); router.push("/jobs"); }}>Decline</button>
+              <button type="button" className="btn-ghost" onClick={() => { declineLead(lead.id); flush().then(() => router.push("/jobs")); }}>Decline</button>
             </div>
           </form>
         </div>

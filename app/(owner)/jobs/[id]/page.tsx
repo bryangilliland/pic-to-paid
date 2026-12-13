@@ -43,7 +43,7 @@ export default function JobPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {job.status === "quoted" && <button className="btn-primary" onClick={() => s.startJob(job.id)}>Start Work</button>}
-          {job.status === "in_progress" && <button className="btn-primary" onClick={() => { s.completeJob(job.id); router.push("/invoices"); }}>Mark Complete & Invoice</button>}
+          {job.status === "in_progress" && <button className="btn-primary" onClick={async () => { s.completeJob(job.id); await s.flush(); router.push("/invoices"); }}>Mark Complete & Invoice</button>}
           {invoice && <Link className="btn-navy" href="/invoices">View {invoice.number} →</Link>}
         </div>
       </div>

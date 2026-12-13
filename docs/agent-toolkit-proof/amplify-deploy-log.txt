@@ -97,4 +97,4 @@ ThrottlingException: Too many tokens per day, please wait before trying again.  
 [cloud] thank-you persisted after reload: yes
 [cloud] tracker after payment: Current stage: Paid
 RESULT: 0 console errors, 0 HTTP 5xx
-Anonymous publishable-key SELECT after migration: 
+Anonymous publishable-key SELECT after migration: leads, jobs, messages -> 42501 permission denied (tracking tokens are not readable anonymously; /track uses a server route as service_role)

@@ -1,15 +1,18 @@
 # Pic-to-Paid
 
-**From a customer's phone photo to a paid invoice.** Pic-to-Paid is a trade-agnostic web app for Main Street shops (welders, handymen, small fab shops, any trade). One simple loop:
+**From a photo to invoice in no time.** Pic-to-Paid is built for skilled trades and owner-operators: plumbers, electricians, carpenters, HVAC techs, painters, handymen, fabricators, landscapers, auto/body shops. You focus on your craft; Pic-to-Paid handles quoting, job tracking, invoicing, follow-ups and cash flow.
 
 1. **Pic-to-Quote.** The customer scans the shop's QR code, snaps a photo, adds a note and gets an honest ballpark range. Amazon Bedrock vision *sizes* the job (hours + raw materials), and **the shop's own rate card prices it**, so the AI never invents a price.
 2. **Accept & Track.** Leads → Quoted → In Progress → Complete → Paid. Accept a lead into a job, run a start/stop timer or log hours, add materials, and watch **live profit and margin** (`Quote − Labor cost − Materials`).
-3. **Automated follow-ups.** Marking a job complete creates the invoice and schedules polite **3 / 7 / 14-day** payment reminders. An EventBridge-scheduled Lambda sends whatever is due; recording a payment cancels the rest.
+3. **Automated follow-ups.** Marking a job complete creates the invoice and schedules **3 / 7 / 14-day** payment reminders written from the shop's own editable templates. An EventBridge-scheduled Lambda sends whatever is due; recording a payment cancels the rest and fires a **Paid thank-you**.
+5. **Customer confirmation + live tracker.** Every request gets a confirmation email preview with a **QR code** to `/track/[token]`, a public, branded page showing Request Received → Quoted → In Progress → Complete → Paid.
+6. **Receipt scan with OCR.** On any job, snap a receipt: Amazon Bedrock Nova Lite vision extracts vendor, date, total and line items (on-device tesseract.js OCR is the fallback). The cost lands in Materials & Costs with the receipt image, and profit updates live.
+7. **Shop branding.** Logo, accent color and tagline applied to the customer page, tracker and emails.
 4. **Live Cash View.** Cash collected, unpaid receivables by aging bucket (0–30 / 31–60 / 60+), hours worked and real net margin across all jobs.
 
 Built for the AWS **Amplify Your Ideas** hackathon (category `#commercial-potential`) by [CodeyWorks](https://codeyworks.com), Fort Worth, TX.
 
-> **Judges:** open the live URL and click **1-click Demo Login**. You land in a seeded shop, *Stockyards Handyman & Fabrication — Fort Worth, TX*. Open **Shop & QR → Open customer page**, submit a sample photo, and the lead appears on your Job Board. On **Invoices**, the **Demo Clock (+3d / +7d / +14d)** fast-forwards the reminder cadence.
+> **Judges:** open the live URL and click **1-click Demo Login**. You land in a seeded shop, *Stockyards Trade & Repair, Fort Worth, TX*. Open **Shop & QR → Open customer page**, submit a sample photo, and the lead appears on your Job Board. On **Invoices**, the **Demo Clock (+3d / +7d / +14d)** fast-forwards the reminder cadence.
 
 ## Architecture
 

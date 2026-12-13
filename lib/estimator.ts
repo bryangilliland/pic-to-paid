@@ -79,18 +79,24 @@ interface Rule {
 }
 
 const RULES: Rule[] = [
-  { words: ["railing", "handrail", "stair", "banister"], category: "Railing fabrication", hours: [6, 14], materials: [180, 650] },
+  { words: ["railing", "handrail", "stair", "banister"], category: "Railing repair / build", hours: [6, 14], materials: [180, 650] },
   { words: ["carport", "awning", "canopy", "pergola"], category: "Carport / awning repair", hours: [5, 14], materials: [200, 900] },
   { words: ["gate", "hinge", "latch", "closer"], category: "Gate repair", hours: [2, 5], materials: [40, 180] },
   { words: ["fence", "picket", "pickets", "post", "posts"], category: "Fence repair", hours: [3, 8], materials: [80, 400] },
-  { words: ["trailer", "hitch", "tongue", "coupler", "axle"], category: "Trailer weld repair", hours: [2, 6], materials: [30, 160] },
+  { words: ["trailer", "hitch", "tongue", "coupler", "axle"], category: "Trailer repair", hours: [2, 6], materials: [30, 160] },
   { words: ["deck", "porch", "boards", "joist"], category: "Deck / porch repair", hours: [4, 12], materials: [150, 700] },
   { words: ["roof", "shingle", "shingles", "gutter", "gutters"], category: "Roof / gutter repair", hours: [3, 8], materials: [90, 450] },
   { words: ["door", "frame", "lock", "deadbolt"], category: "Door repair", hours: [1.5, 4], materials: [40, 220] },
-  { words: ["drywall", "sheetrock", "hole", "patch"], category: "Drywall patch", hours: [2, 5], materials: [25, 90] },
+  { words: ["drywall", "sheetrock", "hole", "holes", "patch"], category: "Drywall patch", hours: [2, 5], materials: [25, 90] },
+  { words: ["outlet", "outlets", "switch", "light", "fixture", "fan", "breaker", "wiring", "electrical", "gfci"], category: "Electrical fix", hours: [1, 4], materials: [20, 160] },
+  { words: ["ac", "hvac", "furnace", "thermostat", "condensate", "vent", "duct"], category: "HVAC service", hours: [1.5, 4], materials: [30, 250] },
+  { words: ["rip", "ripped", "tear", "torn", "tears", "screen", "upholstery", "canvas"], category: "Screen / fabric repair", hours: [1, 3], materials: [20, 120] },
+  { words: ["squeak", "squeaky", "squeaks", "creak", "creaky", "sticking", "sticks"], category: "Squeak & sticking fix", hours: [0.75, 2.5], materials: [10, 60] },
+  { words: ["dent", "bumper", "fender", "scratch", "panel"], category: "Auto / body repair", hours: [2, 6], materials: [40, 300] },
+  { words: ["sprinkler", "irrigation", "yard", "landscaping", "tree", "shrubs"], category: "Landscape repair", hours: [2, 6], materials: [40, 260] },
   { words: ["paint", "painting", "stain", "repaint"], category: "Painting", hours: [3, 10], materials: [60, 300] },
   { words: ["leak", "faucet", "pipe", "toilet", "drain", "plumbing"], category: "Plumbing fix", hours: [1, 4], materials: [25, 180] },
-  { words: ["weld", "welding", "crack", "cracked", "bracket", "broken"], category: "Welding repair", hours: [1.5, 4], materials: [20, 120] },
+  { words: ["weld", "welding", "crack", "cracked", "bracket", "broken"], category: "Crack / weld repair", hours: [1.5, 4], materials: [20, 120] },
   { words: ["mount", "install", "tv", "shelf", "shelves", "mailbox"], category: "Install / mount", hours: [1, 3], materials: [15, 120] },
 ];
 

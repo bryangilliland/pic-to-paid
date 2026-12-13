@@ -7,6 +7,8 @@ import { jobNumbers } from "@/lib/metrics";
 import { clockDuration, hours, pct, shortDate, usd } from "@/lib/format";
 import { MarginBar, StatusChip, Empty } from "@/components/ui";
 import { Photo } from "@/components/Photo";
+import { ReceiptScanner } from "@/components/ReceiptScanner";
+import { TrackerCard } from "@/components/TrackerCard";
 
 export default function JobPage() {
   const { id } = useParams<{ id: string }>();
@@ -28,6 +30,7 @@ export default function JobPage() {
   const mats = db.materials.filter((m) => m.job_id === job.id);
   const invoice = db.invoices.find((i) => i.job_id === job.id);
   const editable = job.status === "quoted" || job.status === "in_progress";
+  const costsOpen = job.status !== "paid";
 
   return (
     <div className="space-y-5">
@@ -95,9 +98,10 @@ export default function JobPage() {
 
         <div className="card space-y-4 p-5">
           <h2 className="text-xl font-semibold">Materials & costs</h2>
-          {editable && (
+          {costsOpen && <ReceiptScanner jobId={job.id} />}
+          {costsOpen && (
             <form className="grid grid-cols-2 gap-2" onSubmit={(e) => { e.preventDefault(); const q = Number(mq), c = Number(mc); if (md && q > 0 && c >= 0) { s.addMaterial(job.id, md, q, c); setMd(""); setMq("1"); setMc(""); } }}>
-              <input aria-label="Item" placeholder="Item (e.g. steel tube)" className="input col-span-2" value={md} onChange={(e) => setMd(e.target.value)} />
+              <input aria-label="Item" placeholder="Item (e.g. PVC fittings)" className="input col-span-2" value={md} onChange={(e) => setMd(e.target.value)} />
               <input aria-label="Quantity" type="number" min="0" step="0.5" placeholder="Qty" className="input" value={mq} onChange={(e) => setMq(e.target.value)} />
               <input aria-label="Unit cost" type="number" min="0" step="0.01" placeholder="Unit $" className="input" value={mc} onChange={(e) => setMc(e.target.value)} />
               <button className="btn-navy col-span-2">Add cost</button>
@@ -106,14 +110,15 @@ export default function JobPage() {
           <ul className="divide-y divide-line text-sm">
             {mats.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-2 py-2">
-                <span className="min-w-0">{m.description} <span className="text-muted">· {m.quantity} × {usd(m.unit_cost, true)}</span></span>
-                <span className="flex items-center gap-2"><b className="tabular-nums">{usd(m.quantity * m.unit_cost, true)}</b>{editable && <button className="text-xs text-muted hover:text-brick" onClick={() => s.deleteMaterial(m.id)} aria-label="Remove material">✕</button>}</span>
+                <span className="flex min-w-0 items-center gap-2">{m.receipt_url && <Photo src={m.receipt_url} alt="Receipt" className="h-10 w-8 shrink-0 rounded border border-line object-top" />}<span className="min-w-0">{m.description} <span className="text-muted">· {m.quantity} × {usd(m.unit_cost, true)}</span>{m.receipt_url && <span className="chip ml-1 bg-moss/10 text-moss">receipt</span>}</span></span>
+                <span className="flex items-center gap-2"><b className="tabular-nums">{usd(m.quantity * m.unit_cost, true)}</b>{costsOpen && <button className="text-xs text-muted hover:text-brick" onClick={() => s.deleteMaterial(m.id)} aria-label="Remove material">✕</button>}</span>
               </li>
             ))}
             {!mats.length && <Empty>No materials yet.</Empty>}
           </ul>
         </div>
       </div>
+      <div className="grid gap-5 lg:grid-cols-3"><TrackerCard db={db} job={job} /></div>
     </div>
   );
 }

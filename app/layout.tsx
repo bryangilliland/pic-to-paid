@@ -9,7 +9,7 @@ const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["l
 
 export const metadata: Metadata = {
   title: "Pic-to-Paid · by CodeyWorks",
-  description: "From a customer's phone photo to a paid invoice. AI ballpark quotes, job tracking, polite payment follow-ups and a live cash view for Main Street trade shops.",
+  description: "From a photo to invoice in no time. You focus on your craft; Pic-to-Paid handles quoting, job tracking, invoicing, follow-ups and cash flow for skilled trades and owner-operators.",
 };
 export const viewport: Viewport = { themeColor: "#132238" };
 

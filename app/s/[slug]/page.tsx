@@ -4,29 +4,20 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { usd } from "@/lib/format";
-import { Mark } from "@/components/Brand";
 import { Footer } from "@/components/Footer";
-import type { EstimateResult, Shop } from "@/lib/types";
+import { ShopLogo } from "@/components/ShopLogo";
+import { EmailCard } from "@/components/EmailCard";
+import { downscale } from "@/lib/image";
+import { DEFAULT_BRAND, DEFAULT_TAGLINE } from "@/lib/templates";
+import type { EmailTemplate, EstimateResult, Shop } from "@/lib/types";
 
-type PublicShop = Pick<Shop, "slug" | "name" | "trade" | "city" | "phone" | "tagline" | "hourly_rate" | "material_markup" | "min_job">;
+type PublicShop = Pick<Shop, "slug" | "name" | "trade" | "city" | "phone" | "tagline" | "hourly_rate" | "material_markup" | "min_job" | "logo_url" | "brand_color"> & { email?: string };
+interface Confirmation { email: EmailTemplate; tracking_url: string; contact: string; name: string }
 const SAMPLES = [
   { src: "/samples/gate.jpg", label: "Sagging gate", note: "Driveway gate is sagging and drags on the concrete. One hinge looks broken and it's rusty." },
   { src: "/samples/fence.jpg", label: "Storm-damaged fence", note: "Storm knocked a few cedar fence pickets loose and one rail is cracked." },
-  { src: "/samples/trailer.jpg", label: "Cracked trailer weld", note: "Cracked weld on my utility trailer tongue near the coupler. Some rust too." },
+  { src: "/samples/trailer.jpg", label: "Cracked trailer hitch", note: "Crack on my utility trailer tongue near the coupler. Some rust too." },
 ];
-
-/** Downscale a photo in the browser so uploads are fast and small. */
-async function downscale(file: File, max = 1280): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-    const k = Math.min(1, max / Math.max(img.width, img.height));
-    const c = document.createElement("canvas");
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", 0.82);
-  } finally { URL.revokeObjectURL(url); }
-}
 
 export default function PublicQuote() {
   const { slug } = useParams<{ slug: string }>();
@@ -40,7 +31,7 @@ export default function PublicQuote() {
   const [est, setEst] = useState<EstimateResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<Confirmation | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const isDemo = demoDb?.shop.slug === slug;
@@ -87,45 +78,59 @@ export default function PublicQuote() {
     setBusy(true); setErr("");
     try {
       if (isDemo) {
-        addDemoLead({ customer_name: name.trim(), customer_contact: contact.trim(), note, photo_url: photo, estimate: est, estimate_low: est.low, estimate_high: est.high });
+        const msg = addDemoLead({ customer_name: name.trim(), customer_contact: contact.trim(), note, photo_url: photo, estimate: est, estimate_low: est.low, estimate_high: est.high });
+        if (!msg) throw new Error("Couldn't save the request");
+        setDone({ email: { subject: msg.subject, body: msg.body }, tracking_url: `${window.location.origin}/track/${msg.tracking_token}`, contact: contact.trim(), name: name.trim() });
       } else {
         const photo_url = await storedPhoto();
         const r = await fetch("/api/leads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, customer_name: name, customer_contact: contact, note, photo_url, estimate: est }) });
-        if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error || "Couldn't send");
+        const j = (await r.json()) as { error?: string; email?: EmailTemplate; tracking_url?: string };
+        if (!r.ok || !j.email || !j.tracking_url) throw new Error(j.error || "Couldn't send");
+        setDone({ email: j.email, tracking_url: j.tracking_url, contact: contact.trim(), name: name.trim() });
       }
-      setDone(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   }
 
   if (!ready || (!shop && !missing)) return <div className="flex min-h-screen items-center justify-center text-sm text-muted">Loading…</div>;
   if (!shop) return <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-4 text-center"><h1 className="text-2xl font-semibold">Shop not found</h1><Link href="/" className="btn-navy">Go home</Link></div>;
 
+  const color = shop.brand_color || DEFAULT_BRAND;
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="bg-navy text-cream">
+    <div className="flex min-h-screen flex-col" style={{ ["--color-rust" as string]: color }}>
+      <header className="text-white" style={{ background: `linear-gradient(135deg, ${color}, #132238 140%)` }}>
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5">
-          <Mark className="h-11 w-11 shrink-0 rounded-xl" />
+          <ShopLogo src={shop.logo_url} name={shop.name} color="#132238" className="h-12 w-12 rounded-xl bg-white" />
           <div className="min-w-0">
             <h1 className="truncate text-xl font-semibold sm:text-2xl">{shop.name}</h1>
-            <p className="truncate text-xs text-cream/70">{shop.trade} · {shop.city}</p>
+            <p className="truncate text-xs text-white/80">{shop.trade} · {shop.city}</p>
           </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-5 px-4 py-6">
         {done ? (
-          <div className="card space-y-3 p-8 text-center">
-            <p className="text-4xl">✓</p>
-            <h2 className="text-2xl font-semibold">Sent to {shop.name}</h2>
-            <p className="text-sm text-muted">They’ll review your photo and reach out at <b className="text-navy">{contact}</b>{shop.phone ? <> — or call {shop.phone}</> : null}.</p>
-            {isDemo && <Link href="/jobs" className="btn-primary">See it on the owner’s Job Board →</Link>}
-            <button className="btn-ghost" onClick={() => { setDone(false); setEst(null); setPhoto(null); setNote(""); }}>Send another</button>
+          <div className="space-y-4">
+            <div className="card space-y-2 p-6 text-center">
+              <p className="text-4xl" style={{ color }}>✓</p>
+              <h2 className="text-2xl font-semibold">Request sent to {shop.name}</h2>
+              <p className="text-sm text-muted">A confirmation is on its way to <b className="text-navy">{done.contact}</b>. Scan the QR or tap the link to follow your job live{shop.phone ? <>, or call {shop.phone}</> : null}.</p>
+              <div className="flex flex-wrap justify-center gap-2 pt-1">
+                <a href={done.tracking_url} className="btn-primary" data-testid="track-link">Track my job →</a>
+                {isDemo && <Link href="/jobs" className="btn-navy">See it on the owner’s Job Board</Link>}
+                <button className="btn-ghost" onClick={() => { setDone(null); setEst(null); setPhoto(null); setNote(""); }}>Send another</button>
+              </div>
+            </div>
+            <div>
+              <p className="kicker mb-2">Confirmation email preview</p>
+              <EmailCard from={`${shop.name}${shop.email ? ` <${shop.email}>` : ""}`} to={`${done.name} <${done.contact}>`} subject={done.email.subject} body={done.email.body} when={new Date().toISOString()} qr={done.tracking_url} brand={{ name: shop.name, color, logo: shop.logo_url }} />
+            </div>
           </div>
         ) : (
           <>
             <div>
               <p className="kicker">Pic-to-Quote</p>
-              <h2 className="mt-1 text-3xl font-semibold">Snap a photo. Get a ballpark.</h2>
-              <p className="mt-1 text-sm text-muted">{shop.tagline || "Send a picture of the job and a quick note — we'll give you an honest price range in seconds."}</p>
+              <h2 className="mt-1 text-3xl font-semibold sm:text-4xl">{shop.tagline || DEFAULT_TAGLINE}</h2>
+              <p className="mt-2 text-sm text-muted">Leaky faucet, hole in the drywall, ripped screen, sagging gate, dead outlet, squeaky door? Snap a photo, add a quick note and get a ballpark price in seconds. Then follow the job live from your phone.</p>
             </div>
             <form onSubmit={getEstimate} className="card space-y-4 p-5">
               <div>
@@ -155,7 +160,7 @@ export default function PublicQuote() {
               </div>
               <div>
                 <label className="label" htmlFor="note">2 · What needs doing?</label>
-                <textarea id="note" rows={3} className="input" value={note} onChange={(e) => { setNote(e.target.value); setEst(null); }} placeholder="e.g. Gate hinge snapped and the gate drags on the driveway." required />
+                <textarea id="note" rows={3} className="input" value={note} onChange={(e) => { setNote(e.target.value); setEst(null); }} placeholder="e.g. Fist-size hole in the hallway drywall, and the bathroom door squeaks." required />
               </div>
               <button className="btn-primary w-full py-3 text-base" disabled={busy || !note.trim()}>{busy && !est ? "Sizing up your job…" : "Get my ballpark estimate"}</button>
               {err && !est && <p className="text-sm text-brick">{err}</p>}

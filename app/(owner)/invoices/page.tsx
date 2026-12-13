@@ -6,11 +6,14 @@ import { daysSince, shortDate, usd } from "@/lib/format";
 import { DemoClock } from "@/components/DemoClock";
 import { EmailPreview } from "@/components/EmailPreview";
 import { Modal, Stat } from "@/components/ui";
-import type { Invoice } from "@/lib/types";
+import type { Invoice, Message } from "@/lib/types";
+import { EmailCard } from "@/components/EmailCard";
+import { invoiceVars, reminderTemplate, render, trackUrl } from "@/lib/templates";
 
 export default function Invoices() {
   const { db, nowMs, recordPayment } = useStore();
   const [preview, setPreview] = useState<string | null>(null);
+  const [msgView, setMsgView] = useState<Message | null>(null);
   const [paying, setPaying] = useState<Invoice | null>(null);
   const [amt, setAmt] = useState("");
   const [method, setMethod] = useState("Zelle");
@@ -23,7 +26,11 @@ export default function Invoices() {
   const sent = db.reminders.filter((r) => r.status === "sent").length;
   const sched = db.reminders.filter((r) => r.status === "scheduled").length;
   const rem = preview ? db.reminders.find((r) => r.id === preview) : null;
-  const remJob = rem ? db.jobs.find((j) => j.id === db.invoices.find((i) => i.id === rem.invoice_id)?.job_id) : null;
+  const remInv = rem ? db.invoices.find((i) => i.id === rem.invoice_id) : null;
+  const remJob = remInv ? db.jobs.find((j) => j.id === remInv.job_id) : null;
+  const live = rem && remInv && remJob ? render(reminderTemplate(rem.stage, db.shop), invoiceVars(remInv, remJob.customer_name, remJob.title, db.shop, trackUrl(remJob.tracking_token))) : undefined;
+  const messages = [...db.messages].sort((a, b) => b.sent_at.localeCompare(a.sent_at));
+  const brand = { name: db.shop.name, color: db.shop.brand_color, logo: db.shop.logo_url };
 
   const card = (inv: Invoice) => {
     const job = db.jobs.find((j) => j.id === inv.job_id);
@@ -54,6 +61,12 @@ export default function Invoices() {
             </li>
           ))}
         </ol>
+        {db.messages.filter((m) => m.kind === "thank_you" && m.invoice_id === inv.id).map((m) => (
+          <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-moss/30 bg-moss/5 p-3 text-xs" data-testid="thank-you">
+            <span><b className="text-sm text-moss">✓ Sent · Thank you</b> <span className="text-muted">· {shortDate(m.sent_at)} · {m.subject}</span></span>
+            <button className="font-semibold text-rust underline underline-offset-2" onClick={() => setMsgView(m)}>Preview email</button>
+          </div>
+        ))}
         {inv.status === "unpaid" && <div className="flex justify-end"><button className="btn-primary" onClick={() => { setPaying(inv); setAmt(String(bal)); }}>Record Payment</button></div>}
       </div>
     );
@@ -64,7 +77,7 @@ export default function Invoices() {
       <div>
         <p className="kicker">Automated follow-ups</p>
         <h1 className="text-3xl font-semibold sm:text-4xl">Invoices & Follow-Ups</h1>
-        <p className="text-sm text-muted">Completing a job creates the invoice and schedules polite reminders at 3, 7 and 14 days. Paying stops them.</p>
+        <p className="text-sm text-muted">Completing a job creates the invoice and schedules your 3, 7 and 14-day reminders (edit the wording in Shop & QR). Recording payment stops them and sends the thank-you.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Unpaid balance" value={usd(open)} sub={`${unpaid.length} open invoices`} tone="rust" />
@@ -80,9 +93,24 @@ export default function Invoices() {
         <button className="text-xl font-semibold" onClick={() => setShowPaid((v) => !v)}>Paid ({paid.length}) <span className="text-sm text-rust">{showPaid ? "hide" : "show"}</span></button>
         {showPaid && paid.map(card)}
       </section>
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Customer messages <span className="text-sm font-normal text-muted">· confirmations & thank-yous</span></h2>
+        <ul className="card divide-y divide-line text-sm" data-testid="messages-log">
+          {messages.slice(0, 12).map((m) => (
+            <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+              <span className="min-w-0"><span className={`chip mr-2 ${m.kind === "thank_you" ? "bg-moss/10 text-moss" : "bg-navy/10 text-navy"}`}>{m.kind === "thank_you" ? "Sent · Thank you" : "Sent · Confirmation + QR"}</span><b>{m.to_name}</b> <span className="text-muted">· {m.subject} · {shortDate(m.sent_at)}</span></span>
+              <button className="text-xs font-semibold text-rust underline underline-offset-2" onClick={() => setMsgView(m)}>Preview</button>
+            </li>
+          ))}
+          {!messages.length && <li className="px-4 py-6 text-center text-xs text-muted">No customer messages yet.</li>}
+        </ul>
+      </section>
+      <Modal open={!!msgView} onClose={() => setMsgView(null)} title={msgView?.kind === "thank_you" ? "Paid thank-you" : "Request confirmation"}>
+        {msgView && <EmailCard from={`${db.shop.name} <${db.shop.email}>`} to={`${msgView.to_name} <${msgView.to_contact}>`} subject={msgView.subject} body={msgView.body} when={msgView.sent_at} qr={msgView.kind === "confirmation" && msgView.tracking_token ? (msgView.body.match(/https?:\/\/\S+\/track\/[a-f0-9]+/)?.[0] ?? trackUrl(msgView.tracking_token)) : undefined} brand={brand} />}
+      </Modal>
 
       <Modal open={!!rem} onClose={() => setPreview(null)} title={rem ? `Day ${rem.stage} reminder` : ""}>
-        {rem && <EmailPreview r={rem} to={`${remJob?.customer_name ?? ""} <${remJob?.customer_contact ?? ""}>`} from={`${db.shop.name} <${db.shop.email}>`} />}
+        {rem && <EmailPreview r={rem} live={live} to={`${remJob?.customer_name ?? ""} <${remJob?.customer_contact ?? ""}>`} from={`${db.shop.name} <${db.shop.email}>`} />}
       </Modal>
       <Modal open={!!paying} onClose={() => setPaying(null)} title={`Record payment · ${paying?.number ?? ""}`}>
         {paying && (

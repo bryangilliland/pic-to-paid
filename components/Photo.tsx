@@ -22,5 +22,5 @@ export function Photo({ src, alt, className = "" }: { src: string | null; alt: s
   }, [src]);
   if (!url) return <div className={`flex items-center justify-center bg-line/60 text-xs text-muted ${className}`}>No photo</div>;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={url} alt={alt} className={`object-cover ${className}`} />;
+  return <img src={url} alt={alt} crossOrigin={/^https:\/\/[^/]+\.amazonaws\.com\//.test(url) ? "anonymous" : undefined} className={`object-cover ${className}`} />;
 }

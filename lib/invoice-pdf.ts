@@ -64,7 +64,10 @@ async function logoData(src: string | null): Promise<{ data: string; w: number; 
       url = ((await r.json()) as { url?: string }).url ?? "";
       if (!url) return null;
     }
-    const blob = await (await fetch(url)).blob();
+    // no-store: never reuse a cached non-CORS copy of the image the page already displayed.
+    const res = await fetch(url, { cache: "no-store", mode: url.startsWith("data:") ? undefined : "cors" });
+    if (!res.ok) return null;
+    const blob = await res.blob();
     const dataUrl = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = rej; fr.readAsDataURL(blob); });
     // Re-encode through a canvas so every format becomes a PNG jsPDF can embed.
     const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl; });

@@ -6,7 +6,7 @@
   },
   "deploy": {
     "install": "npm ci",
-    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "build": "npx @aws-amplifygen3/adapter-nextjs && node scripts/split-long-routes.mjs",
     "output_directory": ".amplify"
   },
   "backend": {}

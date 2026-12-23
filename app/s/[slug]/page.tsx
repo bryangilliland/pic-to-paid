@@ -9,7 +9,7 @@ import { ShopLogo } from "@/components/ShopLogo";
 import { EmailCard } from "@/components/EmailCard";
 import { downscale } from "@/lib/image";
 import { DEFAULT_BRAND, DEFAULT_TAGLINE } from "@/lib/templates";
-import type { EmailTemplate, EstimateResult, Shop } from "@/lib/types";
+import type { EmailTemplate, EstimateResult, IntakeTag, Shop } from "@/lib/types";
 
 type PublicShop = Pick<Shop, "slug" | "name" | "trade" | "city" | "phone" | "tagline" | "hourly_rate" | "material_markup" | "min_job" | "logo_url" | "brand_color"> & { email?: string };
 interface Confirmation { email: EmailTemplate; tracking_url: string; contact: string; name: string }
@@ -32,6 +32,7 @@ export default function PublicQuote() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState<Confirmation | null>(null);
+  const [kind, setKind] = useState<IntakeTag>("new_job");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const isDemo = demoDb?.shop.slug === slug;
@@ -78,12 +79,13 @@ export default function PublicQuote() {
     setBusy(true); setErr("");
     try {
       if (isDemo) {
-        const msg = addDemoLead({ customer_name: name.trim(), customer_contact: contact.trim(), note, photo_url: photo, estimate: est, estimate_low: est.low, estimate_high: est.high });
-        if (!msg) throw new Error("Couldn't save the request");
-        setDone({ email: { subject: msg.subject, body: msg.body }, tracking_url: `${window.location.origin}/track/${msg.tracking_token}`, contact: contact.trim(), name: name.trim() });
+        const saved = addDemoLead({ customer_name: name.trim(), customer_contact: contact.trim(), note, photo_url: photo, estimate: est, estimate_low: est.low, estimate_high: est.high, intake_tag: kind });
+        if (!saved) throw new Error("Couldn't save the request");
+        const email = saved.message ?? { subject: `Request received by ${shop.name}`, body: `${shop.name} received your request.` };
+        setDone({ email: { subject: email.subject, body: email.body }, tracking_url: `${window.location.origin}/track/${saved.tracking_token}`, contact: contact.trim(), name: name.trim() });
       } else {
         const photo_url = await storedPhoto();
-        const r = await fetch("/api/leads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, customer_name: name, customer_contact: contact, note, photo_url, estimate: est }) });
+        const r = await fetch("/api/leads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, customer_name: name, customer_contact: contact, note, photo_url, estimate: est, intake_tag: kind }) });
         const j = (await r.json()) as { error?: string; email?: EmailTemplate; tracking_url?: string };
         if (!r.ok || !j.email || !j.tracking_url) throw new Error(j.error || "Couldn't send");
         setDone({ email: j.email, tracking_url: j.tracking_url, contact: contact.trim(), name: name.trim() });
@@ -170,7 +172,7 @@ export default function PublicQuote() {
               <div id="estimate" className="card scroll-mt-4 space-y-4 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="kicker">Your ballpark</p>
-                  <span className={`chip ${est.source === "bedrock" ? "bg-navy text-cream" : "bg-line text-navy"}`}>{est.source === "bedrock" ? "AI photo review · Amazon Bedrock" : "Shop rate card"}</span>
+                  <span className={`chip ${est.source === "bedrock" ? "bg-navy text-cream" : "bg-line text-navy"}`}>{est.source === "bedrock" ? "Photo review" : "Shop rate card"}</span>
                 </div>
                 <p className="font-display text-5xl font-semibold">{usd(est.low)} – {usd(est.high)}</p>
                 <p className="text-sm">{est.summary}</p>
@@ -184,6 +186,14 @@ export default function PublicQuote() {
                   <div className="grid gap-2 sm:grid-cols-2">
                     <input aria-label="Your name" className="input" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
                     <input aria-label="Phone or email" className="input" placeholder="Phone or email" value={contact} onChange={(e) => setContact(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="kind">What is this about?</label>
+                    <select id="kind" className="input" value={kind} onChange={(e) => setKind(e.target.value as IntakeTag)}>
+                      <option value="new_job">New job</option>
+                      <option value="reschedule">Need to reschedule</option>
+                      <option value="complaint">A problem with past work</option>
+                    </select>
                   </div>
                   <button className="btn-navy w-full py-3" onClick={submitLead} disabled={busy}>{busy ? "Sending…" : "Send my request"}</button>
                   {err && <p className="text-sm text-brick">{err}</p>}

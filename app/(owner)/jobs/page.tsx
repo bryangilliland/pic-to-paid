@@ -8,7 +8,7 @@ import { Photo } from "@/components/Photo";
 import type { JobStatus } from "@/lib/types";
 
 const COLS: { key: "new" | JobStatus; title: string; hint: string }[] = [
-  { key: "new", title: "Leads", hint: "Photo + AI ballpark" },
+  { key: "new", title: "Leads", hint: "Photo + rate card ballpark" },
   { key: "quoted", title: "Quoted", hint: "Accepted, ready to start" },
   { key: "in_progress", title: "In Progress", hint: "Timer & materials" },
   { key: "complete", title: "Complete", hint: "Invoiced, awaiting pay" },
@@ -28,7 +28,7 @@ export default function Jobs() {
       </div>
       <div className="grid gap-4 lg:grid-cols-5">
         {COLS.map((c) => {
-          const leads = c.key === "new" ? db.leads.filter((l) => l.status === "new").sort((a, b) => b.created_at.localeCompare(a.created_at)) : [];
+          const leads = c.key === "new" ? db.leads.filter((l) => l.status === "new" && l.intake_tag !== "spam").sort((a, b) => b.created_at.localeCompare(a.created_at)) : [];
           const jobs = c.key === "new" ? [] : db.jobs.filter((j) => j.status === c.key).sort((a, b) => b.created_at.localeCompare(a.created_at));
           const count = leads.length + jobs.length;
           return (
@@ -42,7 +42,7 @@ export default function Jobs() {
                   <Link key={l.id} href={`/leads/${l.id}`} className="card block overflow-hidden transition hover:border-rust/50">
                     <Photo src={l.photo_url} alt={l.note} className="h-28 w-full" />
                     <div className="space-y-1 p-3">
-                      <span className="chip bg-rust/10 text-rust">{l.estimate?.source === "bedrock" ? "AI vision" : "Rate card"} estimate</span>
+                      <span className="chip bg-rust/10 text-rust">{l.estimate?.source === "bedrock" ? "Photo review" : "Rate card"} estimate</span>
                       <p className="line-clamp-2 text-sm font-semibold">{l.estimate?.category ?? "New request"}</p>
                       <p className="text-xs text-muted">{l.customer_name} · {shortDate(l.created_at)}</p>
                       <p className="font-display text-lg font-semibold">{usd(l.estimate_low)}–{usd(l.estimate_high)}</p>

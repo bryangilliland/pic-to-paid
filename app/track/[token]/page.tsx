@@ -86,6 +86,12 @@ export default function TrackPage() {
           {view.quote !== null && <div className="flex justify-between gap-3 px-5 py-3"><span>Quoted price</span><b className="tabular-nums">{usd(view.quote, true)}</b></div>}
           {view.invoice && <div className="flex justify-between gap-3 px-5 py-3"><span>Invoice {view.invoice.number}</span><b className="tabular-nums">{usd(view.invoice.amount, true)}</b></div>}
           {view.invoice && <div className="flex justify-between gap-3 px-5 py-3"><span>{view.invoice.status === "paid" ? "Paid in full" : "Balance due"}</span><b className="tabular-nums" style={{ color: view.invoice.status === "paid" ? "#2f6b4f" : color }}>{view.invoice.status === "paid" ? `✓ ${view.invoice.paid_at ? longDate(view.invoice.paid_at) : ""}` : usd(balance, true)}</b></div>}
+          {view.invoice && view.invoice.status !== "paid" && (
+            <div className="px-5 py-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Payment link</p>
+              {view.payment_link ? <a href={view.payment_link} className="break-all font-semibold underline" style={{ color }}>{view.payment_link}</a> : <p>The shop will add a pay link, or you can pay by card, Zelle, check, or cash.</p>}
+            </div>
+          )}
           {view.note && <p className="px-5 py-3 text-xs text-muted">Your note: “{view.note}”</p>}
         </div>
         {view.invoice && <button className="btn w-full border-2 py-3" style={{ borderColor: color, color }} onClick={() => setPdfDoc(invoiceDocFromTracker(view, token, window.location.origin))}>View Invoice</button>}

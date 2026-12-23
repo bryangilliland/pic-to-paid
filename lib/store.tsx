@@ -1,15 +1,20 @@
 "use client";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { DB, Invoice, Job, ListKey, Lead, Message, Shop } from "./types";
-import { confirmationEmail, invoiceVars, newToken, reminderTemplate, render, templatesOf, trackUrl } from "./templates";
+import type { DB, Draft, IntakeTag, Invoice, Job, ListKey, Lead, Message, PartsLine, Shop } from "./types";
+import { confirmationEmail, dayBeforeEmail, invoiceDraftEmail, invoiceVars, newToken, quoteDraftEmail, reminderTemplate, render, reviewAskEmail, templatesOf, trackUrl } from "./templates";
 import type { Mode, Op } from "./store-types";
 import { DAY, uid } from "./format";
 import { seedDemo } from "./seed";
 import { reminderDecision, scheduleReminders } from "./reminders";
 import { balanceOf } from "./metrics";
 import { cloudConfigured, loadCloud, persistOps, backend } from "./cloud";
+import { classifyIntake } from "./intake";
+import { draftPartsList } from "./parts";
+import { DEFAULT_DURATION_MIN, formatWhen } from "./schedule";
+import { hydrateDb } from "./hydrate";
+import { rateCardEstimate } from "./estimator";
 
-const DEMO_KEY = "p2p.demo.v2";
+const DEMO_KEY = "p2p.demo.v3";
 const SESSION_KEY = "p2p.session";
 
 interface Tx {
@@ -36,10 +41,15 @@ interface Store {
   logout: () => Promise<void>;
   resetDemo: () => void;
   updateShop: (patch: Partial<Shop>) => void;
-  addDemoLead: (lead: Omit<Lead, "id" | "created_at" | "status" | "shop_id" | "tracking_token">) => Message | null;
+  addDemoLead: (lead: Omit<Lead, "id" | "created_at" | "status" | "shop_id" | "tracking_token" | "intake_tag" | "intake_source"> & { intake_tag?: IntakeTag }) => { tracking_token: string; message: Message | null } | null;
+  addOwnerLead: (lead: { customer_name: string; customer_contact: string; note: string; intake_tag?: IntakeTag }) => string | null;
+  tagLead: (id: string, tag: IntakeTag) => void;
   declineLead: (id: string) => void;
   acceptLead: (id: string, title: string, quote: number) => string | null;
   updateJob: (id: string, patch: Partial<Job>) => void;
+  scheduleJob: (id: string, scheduledAt: string | null, durationMinutes?: number) => void;
+  draftJobParts: (id: string) => PartsLine[] | null;
+  updatePartsLine: (jobId: string, lineId: string, patch: Partial<PartsLine>) => void;
   startJob: (id: string) => void;
   startTimer: (id: string) => void;
   stopTimer: (id: string) => void;
@@ -49,6 +59,9 @@ interface Store {
   deleteMaterial: (id: string) => void;
   completeJob: (id: string) => string | null;
   recordPayment: (invoiceId: string, amount: number, method: string) => void;
+  approveDraft: (id: string) => void;
+  discardDraft: (id: string) => void;
+  updateDraft: (id: string, patch: Partial<Pick<Draft, "subject" | "body">>) => void;
   advanceClock: (days: number) => number;
   /** Resolves when every queued cloud write has finished (await before navigating away). */
   flush: () => Promise<void>;
@@ -59,10 +72,10 @@ const Ctx = createContext<Store | null>(null);
 
 function loadDemo(): DB {
   try {
-    const raw = localStorage.getItem(DEMO_KEY);
+    const raw = localStorage.getItem(DEMO_KEY) ?? localStorage.getItem("p2p.demo.v2");
     if (raw) {
       const db = JSON.parse(raw) as DB;
-      if (db && db.version === 2 && db.shop && Array.isArray(db.messages)) return db;
+      if (db && db.shop && Array.isArray(db.messages) && db.version === 3 && Array.isArray(db.drafts)) return hydrateDb(db);
     }
   } catch { /* fall through to a fresh seed */ }
   const fresh = seedDemo();
@@ -74,14 +87,13 @@ function saveDemo(db: DB) {
   try { localStorage.setItem(DEMO_KEY, JSON.stringify(db)); } catch { /* storage full: keep in memory */ }
 }
 
-/** Run the reminder scheduler over a draft (same rules as the EventBridge Lambda). */
+/** Run the reminder scheduler over a draft (same rules as the EventBridge Lambda). Day-before notes stay drafts. */
 function runScheduler(tx: Tx): number {
   let sent = 0;
   for (const r of tx.d.reminders) {
     const inv = tx.d.invoices.find((i) => i.id === r.invoice_id);
     const dec = reminderDecision(r, inv, tx.now);
     if (dec === "send") {
-      // Render with the shop's current templates at send time.
       const job = tx.d.jobs.find((j) => j.id === inv?.job_id);
       const copy = inv && job ? render(reminderTemplate(r.stage, tx.d.shop), invoiceVars(inv, job.customer_name, job.title, tx.d.shop, trackUrl(job.tracking_token))) : { subject: r.subject, body: r.body };
       tx.put("reminders", { ...r, ...copy, status: "sent", sent_at: r.scheduled_for }); sent++;
@@ -89,6 +101,12 @@ function runScheduler(tx: Tx): number {
     if (dec === "cancel") tx.put("reminders", { ...r, status: "canceled" });
   }
   return sent;
+}
+
+function putDraft(tx: Tx, draft: Draft) {
+  const existing = tx.d.drafts.find((d) => d.kind === draft.kind && d.status === "pending" && d.job_id === draft.job_id && d.invoice_id === draft.invoice_id);
+  if (existing) tx.put("drafts", { ...existing, subject: draft.subject, body: draft.body, to_name: draft.to_name, to_contact: draft.to_contact });
+  else tx.put("drafts", draft);
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -134,7 +152,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const out = recipe(tx);
     if (cloud) {
       cloudRef.current = d; setCloudDb(d);
-      // Serialize writes across commits so parents always land before children.
       queueRef.current = queueRef.current.then(() => persistOps(ops)).catch((e: Error) => toast(`Couldn't save to the cloud: ${e.message}`, "warn"));
     } else {
       demoRef.current = d; setDemoDb(d); saveDemo(d);
@@ -180,26 +197,80 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       updateShop(patch) { commit((tx) => tx.putShop({ ...tx.d.shop, ...patch })); },
       addDemoLead(lead) {
         return commit((tx) => {
+          const intake_tag = lead.intake_tag ?? classifyIntake(lead.note);
           const id = uid(), tracking_token = newToken(), at = new Date(tx.now).toISOString();
-          tx.put("leads", { ...lead, id, shop_id: tx.d.shop.id, status: "new", tracking_token, created_at: at });
+          tx.put("leads", { ...lead, id, shop_id: tx.d.shop.id, status: "new", tracking_token, intake_tag, intake_source: "customer", created_at: at });
+          if (intake_tag === "spam") return { tracking_token, message: null };
           const em = confirmationEmail({ shop: tx.d.shop, customerName: lead.customer_name, contact: lead.customer_contact, note: lead.note, low: lead.estimate_low, high: lead.estimate_high, trackingUrl: trackUrl(tracking_token) });
           const msg: Message = { id: uid(), shop_id: tx.d.shop.id, lead_id: id, job_id: null, invoice_id: null, kind: "confirmation", to_name: lead.customer_name, to_contact: lead.customer_contact, ...em, tracking_token, status: "sent", channel: "email-preview", sent_at: at };
           tx.put("messages", msg);
-          return msg;
+          return { tracking_token, message: msg };
         }, "demo");
       },
+      addOwnerLead(lead) {
+        return commit((tx) => {
+          const intake_tag = lead.intake_tag ?? classifyIntake(lead.note);
+          const est = intake_tag === "spam" ? null : rateCardEstimate(tx.d.shop, lead.note, false);
+          const id = uid(), tracking_token = newToken(), at = new Date(tx.now).toISOString();
+          tx.put("leads", {
+            id, shop_id: tx.d.shop.id, customer_name: lead.customer_name, customer_contact: lead.customer_contact, note: lead.note,
+            photo_url: null, estimate_low: est?.low ?? 0, estimate_high: est?.high ?? 0, estimate: est, status: "new", tracking_token,
+            intake_tag, intake_source: "owner", created_at: at,
+          });
+          return id;
+        });
+      },
+      tagLead(id, tag) { commit((tx) => { const l = tx.d.leads.find((x) => x.id === id); if (l) tx.put("leads", { ...l, intake_tag: tag }); }); },
       declineLead(id) { commit((tx) => { const l = tx.d.leads.find((x) => x.id === id); if (l) tx.put("leads", { ...l, status: "declined" }); }); },
       acceptLead(id, title, quote) {
         return commit((tx) => {
           const l = tx.d.leads.find((x) => x.id === id);
           if (!l) return null;
-          const job: Job = { id: uid(), shop_id: tx.d.shop.id, lead_id: l.id, title, customer_name: l.customer_name, customer_contact: l.customer_contact, photo_url: l.photo_url, notes: l.note, quote_amount: quote, status: "quoted", timer_started_at: null, started_at: null, completed_at: null, tracking_token: l.tracking_token || newToken(), created_at: new Date(tx.now).toISOString() };
+          const job: Job = {
+            id: uid(), shop_id: tx.d.shop.id, lead_id: l.id, title, customer_name: l.customer_name, customer_contact: l.customer_contact,
+            photo_url: l.photo_url, notes: l.note, quote_amount: quote, status: "quoted", timer_started_at: null, started_at: null, completed_at: null,
+            tracking_token: l.tracking_token || newToken(), scheduled_at: null, duration_minutes: DEFAULT_DURATION_MIN, parts_list: null,
+            created_at: new Date(tx.now).toISOString(),
+          };
+          job.parts_list = draftPartsList(tx.d, job, l);
           tx.put("leads", { ...l, status: "accepted" });
           tx.put("jobs", job);
+          const em = quoteDraftEmail({ shop: tx.d.shop, customerName: job.customer_name, jobTitle: job.title, amount: job.quote_amount, trackingUrl: trackUrl(job.tracking_token) });
+          putDraft(tx, { id: uid(), shop_id: tx.d.shop.id, lead_id: l.id, job_id: job.id, invoice_id: null, kind: "quote", to_name: job.customer_name, to_contact: job.customer_contact, ...em, tracking_token: job.tracking_token, status: "pending", created_at: job.created_at, decided_at: null });
           return job.id;
         });
       },
       updateJob(id, patch) { commit((tx) => { const j = tx.d.jobs.find((x) => x.id === id); if (j) tx.put("jobs", { ...j, ...patch }); }); },
+      scheduleJob(id, scheduledAt, durationMinutes) {
+        commit((tx) => {
+          const j = tx.d.jobs.find((x) => x.id === id);
+          if (!j) return;
+          const next = { ...j, scheduled_at: scheduledAt, duration_minutes: durationMinutes && durationMinutes > 0 ? durationMinutes : (j.duration_minutes || DEFAULT_DURATION_MIN) };
+          tx.put("jobs", next);
+          if (scheduledAt) {
+            const em = dayBeforeEmail({ shop: tx.d.shop, customerName: next.customer_name, jobTitle: next.title, when: formatWhen(scheduledAt), trackingUrl: trackUrl(next.tracking_token) });
+            putDraft(tx, { id: uid(), shop_id: tx.d.shop.id, lead_id: next.lead_id, job_id: next.id, invoice_id: null, kind: "day_before", to_name: next.customer_name, to_contact: next.customer_contact, ...em, tracking_token: next.tracking_token, status: "pending", created_at: new Date(tx.now).toISOString(), decided_at: null });
+          }
+        });
+        toast(scheduledAt ? "Visit scheduled · day-before reminder saved as a draft" : "Visit removed from the schedule");
+      },
+      draftJobParts(id) {
+        return commit((tx) => {
+          const j = tx.d.jobs.find((x) => x.id === id);
+          if (!j) return null;
+          const lead = j.lead_id ? tx.d.leads.find((l) => l.id === j.lead_id) : null;
+          const parts = draftPartsList(tx.d, j, lead);
+          tx.put("jobs", { ...j, parts_list: parts });
+          return parts;
+        });
+      },
+      updatePartsLine(jobId, lineId, patch) {
+        commit((tx) => {
+          const j = tx.d.jobs.find((x) => x.id === jobId);
+          if (!j?.parts_list) return;
+          tx.put("jobs", { ...j, parts_list: j.parts_list.map((l) => l.id === lineId ? { ...l, ...patch, source: patch.unit_price != null ? "owner" : l.source, source_note: patch.unit_price != null ? "Owner-entered price" : l.source_note } : l) });
+        });
+      },
       startJob(id) {
         commit((tx) => { const j = tx.d.jobs.find((x) => x.id === id); if (j) tx.put("jobs", { ...j, status: "in_progress", started_at: new Date(tx.now).toISOString(), timer_started_at: new Date().toISOString() }); });
         toast("Work started — timer running");
@@ -232,9 +303,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const inv: Invoice = { id: uid(), job_id: id, number: `INV-${next}`, amount: j.quote_amount, issued_at: nowIso, due_at: nowIso, status: "unpaid", paid_at: null };
           tx.put("invoices", inv);
           for (const r of scheduleReminders(inv, ctxFor(tx.d, j))) tx.put("reminders", r);
+          const em = invoiceDraftEmail({ shop: tx.d.shop, customerName: j.customer_name, jobTitle: j.title, amount: inv.amount, invoiceNumber: inv.number, trackingUrl: trackUrl(j.tracking_token) });
+          putDraft(tx, { id: uid(), shop_id: tx.d.shop.id, lead_id: j.lead_id, job_id: j.id, invoice_id: inv.id, kind: "invoice", to_name: j.customer_name, to_contact: j.customer_contact, ...em, tracking_token: j.tracking_token, status: "pending", created_at: nowIso, decided_at: null });
           return inv.id;
         });
-        if (invId) toast("Invoice created · 3/7/14-day reminders scheduled");
+        if (invId) toast("Invoice created · send waits for your approval · 3/7/14-day reminders scheduled");
         return invId;
       },
       recordPayment(invoiceId, amount, method) {
@@ -255,9 +328,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               tx.put("messages", { id: uid(), shop_id: tx.d.shop.id, lead_id: j.lead_id, job_id: j.id, invoice_id: inv.id, kind: "thank_you", to_name: j.customer_name, to_contact: j.customer_contact, ...ty, tracking_token: j.tracking_token, status: "sent", channel: "email-preview", sent_at: nowIso });
               thanked = true;
             }
+            if (j) {
+              const em = reviewAskEmail({ shop: tx.d.shop, customerName: j.customer_name, jobTitle: j.title });
+              putDraft(tx, { id: uid(), shop_id: tx.d.shop.id, lead_id: j.lead_id, job_id: j.id, invoice_id: inv.id, kind: "review_ask", to_name: j.customer_name, to_contact: j.customer_contact, ...em, tracking_token: j.tracking_token, status: "pending", created_at: nowIso, decided_at: null });
+            }
           }
         });
-        toast(thanked ? "Payment recorded · Thank-you email sent" : "Payment recorded");
+        toast(thanked ? "Payment recorded · Thank-you email sent · review ask waiting for approval" : "Payment recorded");
+      },
+      approveDraft(id) {
+        commit((tx) => {
+          const d = tx.d.drafts.find((x) => x.id === id);
+          if (!d || d.status !== "pending") return;
+          const nowIso = new Date(tx.now).toISOString();
+          tx.put("drafts", { ...d, status: "approved", decided_at: nowIso });
+          tx.put("messages", { id: uid(), shop_id: d.shop_id, lead_id: d.lead_id, job_id: d.job_id, invoice_id: d.invoice_id, kind: d.kind, to_name: d.to_name, to_contact: d.to_contact, subject: d.subject, body: d.body, tracking_token: d.tracking_token, status: "sent", channel: "email-preview", sent_at: nowIso });
+        });
+        toast("Approved · logged as a preview. Nothing was emailed.");
+      },
+      discardDraft(id) {
+        commit((tx) => {
+          const d = tx.d.drafts.find((x) => x.id === id);
+          if (d) tx.put("drafts", { ...d, status: "discarded", decided_at: new Date(tx.now).toISOString() });
+        });
+        toast("Draft discarded");
+      },
+      updateDraft(id, patch) {
+        commit((tx) => { const d = tx.d.drafts.find((x) => x.id === id); if (d && d.status === "pending") tx.put("drafts", { ...d, ...patch }); });
       },
       advanceClock(days) {
         const sent = commit((tx) => { tx.d.clock_offset_days += days; tx.now += days * DAY; return runScheduler(tx); }, "demo") ?? 0;

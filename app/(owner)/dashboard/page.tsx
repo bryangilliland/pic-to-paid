@@ -28,7 +28,10 @@ export default function Dashboard() {
           <h1 className="text-3xl font-semibold sm:text-4xl">{db.shop.name}</h1>
           <p className="text-sm text-muted">{db.shop.trade} · {db.shop.city}</p>
         </div>
-        {n.newLeads > 0 && <Link href="/jobs" className="btn-primary self-start">{n.newLeads} new lead{n.newLeads > 1 ? "s" : ""} waiting →</Link>}
+        <div className="flex flex-wrap gap-2">
+          <Link href="/brief" className="btn-navy self-start">Morning brief</Link>
+          {n.newLeads > 0 && <Link href="/intake" className="btn-primary self-start">{n.newLeads} new lead{n.newLeads > 1 ? "s" : ""} waiting →</Link>}
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

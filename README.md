@@ -20,6 +20,12 @@ Built on **AWS Amplify Gen 3** for the AWS *Amplify Your Ideas* hackathon (`#com
 | **Custom follow-ups + paid thank-you** | Marking a job complete issues the invoice and schedules **3 / 7 / 14-day** reminders written from the shop's own editable templates (`{{customer_name}}`, `{{amount}}`, `{{tracking_url}}`, …). Recording a payment cancels the rest and sends a **Paid thank-you**. |
 | **Branded PDF invoices** | **View Invoice** (job page, invoices list and the customer's tracker) builds a print-ready, letter-size PDF in the browser with the shop's colors, logo and contact details, line items, balance due or *Paid in Full*, and a tracking QR code. Open it in a new tab or download it. |
 | **Live Cash View** | Cash collected, receivables by aging bucket (0–30 / 31–60 / 60+), hours worked and real net margin. |
+| **Intake sorting** | Customer-page and owner-entered requests are tagged new job, reschedule, complaint, or spam. Spam is set aside. |
+| **Parts list** | Drafts materials for a quote from the shop rate card, past materials, and receipts. Missing prices stay unpriced. |
+| **Schedule** | Jobs get a date and time. Overlaps are flagged. Day-before reminders stay drafts until the owner approves them. |
+| **Payment link + review ask** | Invoices show a shop-entered pay link (or a placeholder). After payment, a review ask waits for approval. |
+| **Checker + morning brief** | Flags rate-card mismatches, double bookings, and unpaid invoices. The brief shows today's jobs, money in, and new leads. |
+| **Approval gates** | Quote, invoice, review ask, and day-before reminder wait for the owner. Nothing is emailed automatically. |
 
 | Customer request → confirmation + QR | Live tracker | Receipt OCR on a job |
 |---|---|---|

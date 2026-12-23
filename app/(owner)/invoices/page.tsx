@@ -70,6 +70,17 @@ export default function Invoices() {
             <button className="font-semibold text-rust underline underline-offset-2" onClick={() => setMsgView(m)}>Preview email</button>
           </div>
         ))}
+        <div className="rounded-xl bg-cream p-3 text-xs" data-testid="payment-link">
+          <p className="font-semibold text-navy">Payment link</p>
+          {db.shop.payment_link ? <a href={db.shop.payment_link} className="break-all text-rust underline" target="_blank" rel="noreferrer">{db.shop.payment_link}</a>
+            : <p className="text-muted">No pay link on file. Add one in Shop & QR, or collect by card, Zelle, check, or cash.</p>}
+        </div>
+        {db.drafts.filter((d) => d.invoice_id === inv.id && d.status === "pending").map((d) => (
+          <p key={d.id} className="text-xs text-amber">Invoice send is waiting for approval. <a href="/approvals" className="font-semibold underline">Open approvals</a></p>
+        ))}
+        {db.drafts.filter((d) => d.kind === "review_ask" && d.invoice_id === inv.id && d.status === "pending").map((d) => (
+          <p key={d.id} className="text-xs text-amber" data-testid="review-ask-pending">Review ask is waiting for approval. <a href="/approvals" className="font-semibold underline">Open approvals</a></p>
+        ))}
         <div className="flex flex-wrap justify-end gap-2">
           {job && <button className="btn-navy" onClick={() => setPdfDoc(invoiceDocFromDb(db, inv, job, window.location.origin))}>View Invoice</button>}
           {inv.status === "unpaid" && <button className="btn-primary" onClick={() => { setPaying(inv); setAmt(String(bal)); }}>Record Payment</button>}
@@ -100,11 +111,11 @@ export default function Invoices() {
         {showPaid && paid.map(card)}
       </section>
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Customer messages <span className="text-sm font-normal text-muted">· confirmations & thank-yous</span></h2>
+        <h2 className="text-xl font-semibold">Customer messages <span className="text-sm font-normal text-muted">· confirmations, thank-yous, and approved drafts</span></h2>
         <ul className="card divide-y divide-line text-sm" data-testid="messages-log">
           {messages.slice(0, 12).map((m) => (
             <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-              <span className="min-w-0"><span className={`chip mr-2 ${m.kind === "thank_you" ? "bg-moss/10 text-moss" : "bg-navy/10 text-navy"}`}>{m.kind === "thank_you" ? "Sent · Thank you" : "Sent · Confirmation + QR"}</span><b>{m.to_name}</b> <span className="text-muted">· {m.subject} · {shortDate(m.sent_at)}</span></span>
+              <span className="min-w-0"><span className={`chip mr-2 ${m.kind === "thank_you" ? "bg-moss/10 text-moss" : "bg-navy/10 text-navy"}`}>{m.kind === "thank_you" ? "Sent · Thank you" : m.kind === "confirmation" ? "Sent · Confirmation + QR" : `Approved · ${m.kind.replace("_", " ")}`}</span><b>{m.to_name}</b> <span className="text-muted">· {m.subject} · {shortDate(m.sent_at)}</span></span>
               <button className="text-xs font-semibold text-rust underline underline-offset-2" onClick={() => setMsgView(m)}>Preview</button>
             </li>
           ))}

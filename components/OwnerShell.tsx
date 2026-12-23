@@ -9,8 +9,13 @@ import { QrModal } from "./QrCode";
 
 const NAV = [
   { href: "/dashboard", label: "Cash View" },
+  { href: "/brief", label: "Brief" },
+  { href: "/intake", label: "Intake" },
   { href: "/jobs", label: "Job Board" },
+  { href: "/schedule", label: "Schedule" },
   { href: "/invoices", label: "Invoices" },
+  { href: "/approvals", label: "Approvals" },
+  { href: "/checker", label: "Checker" },
   { href: "/shop", label: "Shop & QR" },
 ];
 
@@ -19,6 +24,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [qr, setQr] = useState(false);
+  const pending = db?.drafts.filter((d) => d.status === "pending").length ?? 0;
 
   if (!ready) return <div className="flex min-h-screen items-center justify-center text-sm text-muted">Loading your shop…</div>;
   if (!mode || !db) {
@@ -40,20 +46,22 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-line bg-cream/95 backdrop-blur print:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <Brand href="/dashboard" />
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="hidden items-center gap-1 lg:flex">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${path.startsWith(n.href) ? "bg-navy text-cream" : "text-navy hover:bg-line/60"}`}>{n.label}</Link>
+              <Link key={n.href} href={n.href} className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm font-semibold ${path.startsWith(n.href) ? "bg-navy text-cream" : "text-navy hover:bg-line/60"}`}>
+                {n.label}{n.href === "/approvals" && pending > 0 ? ` · ${pending}` : ""}
+              </Link>
             ))}
           </nav>
           <div className="flex items-center gap-2">
             <button className="btn-ghost hidden px-3 sm:inline-flex" onClick={() => setQr(true)}>QR link</button>
-            <span className={`chip hidden lg:inline-flex ${mode === "demo" ? "bg-rust/10 text-rust" : "bg-moss/10 text-moss"}`}>{mode === "demo" ? "Demo mode" : "Cloud · Amplify"}</span>
+            <span className={`chip hidden xl:inline-flex ${mode === "demo" ? "bg-rust/10 text-rust" : "bg-moss/10 text-moss"}`}>{mode === "demo" ? "Demo mode" : "Cloud · Amplify"}</span>
             <button className="btn-ghost px-3" onClick={async () => { await logout(); router.push("/"); }}>Sign out</button>
           </div>
         </div>
-        <nav className="mx-auto grid max-w-6xl grid-cols-4 gap-1 px-2 pb-2 md:hidden">
+        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 pb-2 lg:hidden">
           {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className={`rounded-lg px-1 py-1.5 text-center text-xs font-semibold ${path.startsWith(n.href) ? "bg-navy text-cream" : "text-navy"}`}>{n.label}</Link>
+            <Link key={n.href} href={n.href} className={`shrink-0 rounded-lg px-2 py-1.5 text-center text-xs font-semibold ${path.startsWith(n.href) ? "bg-navy text-cream" : "text-navy"}`}>{n.label}</Link>
           ))}
         </nav>
       </header>

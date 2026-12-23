@@ -59,6 +59,7 @@ export default function LeadPage() {
                 {e && [e.low, mid, e.high].map((v, i) => <button type="button" key={i} className="btn-ghost px-3 py-1 text-xs" onClick={() => setQuote(String(v))}>{["Low", "Mid", "High"][i]} · {usd(v)}</button>)}
               </div>
             </div>
+            <p className="text-xs text-muted">Accepting drafts the quote and a parts list. The quote waits on Approvals before it is logged as sent.</p>
             <div className="flex flex-wrap gap-2 pt-1">
               <button className="btn-primary" disabled={!(q > 0)}>Accept Job</button>
               <button type="button" className="btn-ghost" onClick={() => { declineLead(lead.id); flush().then(() => router.push("/jobs")); }}>Decline</button>

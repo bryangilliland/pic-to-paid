@@ -1,5 +1,13 @@
 export type ISO = string;
 
+export type IntakeTag = "new_job" | "reschedule" | "complaint" | "spam";
+
+export interface PartsCatalogItem {
+  name: string;
+  unit_price: number;
+  unit: string;
+}
+
 export interface Shop {
   id: string;
   slug: string;
@@ -23,6 +31,12 @@ export interface Shop {
   brand_color: string;
   /** Owner-edited follow-up templates. Null = defaults. */
   templates: ShopTemplates | null;
+  /** Shop-entered payment URL shown on invoices. Empty = placeholder copy only. */
+  payment_link: string;
+  /** Shop-entered review URL used in the review-ask draft. */
+  review_url: string;
+  /** Owner-maintained part prices. Combined with past materials and receipts. */
+  parts_catalog: PartsCatalogItem[];
   created_at: ISO;
 }
 
@@ -78,10 +92,26 @@ export interface Lead {
   status: LeadStatus;
   /** Public, unguessable token for /track/[token]. Carried over to the job. */
   tracking_token: string;
+  /** Intake sort: new job, reschedule, complaint, or spam. */
+  intake_tag: IntakeTag;
+  /** Where the request came from. */
+  intake_source: "customer" | "owner";
   created_at: ISO;
 }
 
 export type JobStatus = "quoted" | "in_progress" | "complete" | "paid";
+
+export type PartsPriceSource = "past_materials" | "receipt" | "rate_card" | "unpriced" | "owner";
+
+export interface PartsLine {
+  id: string;
+  description: string;
+  quantity: number;
+  /** Null when the shop has no price on file. Never invented. */
+  unit_price: number | null;
+  source: PartsPriceSource;
+  source_note: string;
+}
 
 export interface Job {
   id: string;
@@ -100,6 +130,12 @@ export interface Job {
   completed_at: ISO | null;
   /** Same token as the lead it came from, so the customer's QR keeps working. */
   tracking_token: string;
+  /** Scheduled visit start, or null if not on the calendar yet. */
+  scheduled_at: ISO | null;
+  /** Visit length used for double-booking checks. */
+  duration_minutes: number;
+  /** Drafted materials list for the quote. */
+  parts_list: PartsLine[] | null;
   created_at: ISO;
 }
 
@@ -158,9 +194,9 @@ export interface Reminder {
   channel: "email-preview" | "email";
 }
 
-export type MessageKind = "confirmation" | "thank_you";
+export type MessageKind = "confirmation" | "thank_you" | "quote" | "invoice" | "review_ask" | "day_before";
 
-/** Customer emails outside the 3/7/14 cadence: request confirmations and paid thank-yous. */
+/** Customer emails: confirmations, thank-yous, and owner-approved drafts. */
 export interface Message {
   id: string;
   shop_id: string;
@@ -178,8 +214,29 @@ export interface Message {
   sent_at: ISO;
 }
 
+export type DraftKind = "quote" | "invoice" | "review_ask" | "day_before";
+export type DraftStatus = "pending" | "approved" | "discarded";
+
+/** Outbound customer copy that waits for the owner. Nothing here is sent until approved. */
+export interface Draft {
+  id: string;
+  shop_id: string;
+  lead_id: string | null;
+  job_id: string | null;
+  invoice_id: string | null;
+  kind: DraftKind;
+  to_name: string;
+  to_contact: string;
+  subject: string;
+  body: string;
+  tracking_token: string | null;
+  status: DraftStatus;
+  created_at: ISO;
+  decided_at: ISO | null;
+}
+
 export interface DB {
-  version: 2;
+  version: 3;
   shop: Shop;
   leads: Lead[];
   jobs: Job[];
@@ -189,9 +246,10 @@ export interface DB {
   payments: Payment[];
   reminders: Reminder[];
   messages: Message[];
+  drafts: Draft[];
   /** Demo Clock: simulated days added to "now" (demo mode only). */
   clock_offset_days: number;
 }
 
-export type ListKey = "leads" | "jobs" | "time_entries" | "materials" | "invoices" | "payments" | "reminders" | "messages";
+export type ListKey = "leads" | "jobs" | "time_entries" | "materials" | "invoices" | "payments" | "reminders" | "messages" | "drafts";
 export type Table = ListKey | "shops";

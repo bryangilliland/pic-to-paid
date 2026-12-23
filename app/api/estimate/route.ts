@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ estimate: priceScope(rates, scope, "bedrock", bedrockModel()) });
     } catch (e) {
       const est = rateCardEstimate(rates, note, Boolean(photo));
-      est.flags.push("AI vision was unavailable, so this used the shop rate card");
+      est.flags.push("Photo review was unavailable, so this used the shop rate card");
       console.error("bedrock estimate failed", (e as Error).message);
       return NextResponse.json({ estimate: est });
     }

@@ -68,7 +68,7 @@ export function dashboardNumbers(db: DB, nowMs: number, realNowMs: number = Date
     netProfit,
     netMargin: revenue > 0 ? netProfit / revenue : 0,
     rows,
-    newLeads: db.leads.filter((l) => l.status === "new").length,
+    newLeads: db.leads.filter((l) => l.status === "new" && l.intake_tag !== "spam").length,
     activeJobs: db.jobs.filter((j) => j.status === "quoted" || j.status === "in_progress").length,
   };
 }

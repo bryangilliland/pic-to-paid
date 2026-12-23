@@ -11,6 +11,8 @@ import { ReceiptScanner } from "@/components/ReceiptScanner";
 import { TrackerCard } from "@/components/TrackerCard";
 import { InvoicePdfModal } from "@/components/InvoicePdfModal";
 import { invoiceDocFromDb, type InvoiceDoc } from "@/lib/invoice-pdf";
+import { PartsListCard } from "@/components/PartsListCard";
+import { ScheduleCard } from "@/components/ScheduleCard";
 
 export default function JobPage() {
   const { id } = useParams<{ id: string }>();
@@ -121,6 +123,10 @@ export default function JobPage() {
             {!mats.length && <Empty>No materials yet.</Empty>}
           </ul>
         </div>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <ScheduleCard job={job} />
+        <PartsListCard job={job} />
       </div>
       <div className="grid gap-5 lg:grid-cols-3"><TrackerCard db={db} job={job} /></div>
       <InvoicePdfModal doc={pdfDoc} onClose={() => setPdfDoc(null)} />

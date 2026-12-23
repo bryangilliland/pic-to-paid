@@ -108,3 +108,88 @@ export function reminderTemplate(stage: 3 | 7 | 14, shop: Pick<Shop, "templates"
 export function invoiceVars(inv: Pick<Invoice, "number" | "amount">, customerName: string, jobTitle: string, shop: Pick<Shop, "name" | "phone">, trackingUrl: string): TemplateVars {
   return { customerName, jobTitle, amount: Number(inv.amount), invoiceNumber: inv.number, shop, trackingUrl };
 }
+
+export function quoteDraftEmail(o: { shop: Pick<Shop, "name" | "phone">; customerName: string; jobTitle: string; amount: number; trackingUrl: string }): EmailTemplate {
+  return {
+    subject: `Quote for ${o.jobTitle} · ${usd(o.amount, true)}`,
+    body: [
+      `Hi ${firstName(o.customerName)},`,
+      "",
+      `${o.shop.name} has a quote ready for ${o.jobTitle}: ${usd(o.amount, true)}.`,
+      "",
+      "This is the shop's price for the work we discussed. Reply if you want to go ahead, or if you have questions.",
+      "",
+      "Follow the job here:",
+      o.trackingUrl,
+      "",
+      o.shop.name,
+      o.shop.phone ?? "",
+    ].join("\n").trim(),
+  };
+}
+
+export function invoiceDraftEmail(o: { shop: Pick<Shop, "name" | "phone" | "payment_link">; customerName: string; jobTitle: string; amount: number; invoiceNumber: string; trackingUrl: string }): EmailTemplate {
+  const pay = o.shop.payment_link?.trim()
+    ? `Pay here: ${o.shop.payment_link.trim()}`
+    : "Payment link: the shop will add a pay link, or you can pay by card, Zelle, check, or cash.";
+  return {
+    subject: `Invoice ${o.invoiceNumber} for ${o.jobTitle} · ${usd(o.amount, true)}`,
+    body: [
+      `Hi ${firstName(o.customerName)},`,
+      "",
+      `Invoice ${o.invoiceNumber} for ${o.jobTitle} is ${usd(o.amount, true)}.`,
+      "",
+      pay,
+      "",
+      "Your job and invoice:",
+      o.trackingUrl,
+      "",
+      o.shop.name,
+      o.shop.phone ?? "",
+    ].join("\n").trim(),
+  };
+}
+
+export function reviewAskEmail(o: { shop: Pick<Shop, "name" | "phone" | "review_url">; customerName: string; jobTitle: string }): EmailTemplate {
+  const link = o.shop.review_url?.trim() || "(the shop will add a review link)";
+  return {
+    subject: `How did ${o.jobTitle} turn out?`,
+    body: [
+      `Hi ${firstName(o.customerName)},`,
+      "",
+      `Thanks again for having ${o.shop.name} out for ${o.jobTitle}.`,
+      "",
+      "If the work looks right, a short review helps other neighbors find a local shop:",
+      link,
+      "",
+      "If anything still needs attention, reply to this note and we will take a look.",
+      "",
+      o.shop.name,
+      o.shop.phone ?? "",
+    ].join("\n").trim(),
+  };
+}
+
+export function dayBeforeEmail(o: { shop: Pick<Shop, "name" | "phone">; customerName: string; jobTitle: string; when: string; dayLabel: string; trackingUrl: string }): EmailTemplate {
+  const named = o.dayLabel !== "today" && o.dayLabel !== "tomorrow";
+  const subject = named ? `Reminder: ${o.jobTitle} on ${o.dayLabel}` : `Reminder: ${o.jobTitle} is ${o.dayLabel}`;
+  const line = named
+    ? `This is a reminder that ${o.shop.name} is scheduled for ${o.jobTitle} on ${o.dayLabel} (${o.when}).`
+    : `This is a reminder that ${o.shop.name} is scheduled for ${o.jobTitle} ${o.dayLabel} (${o.when}).`;
+  return {
+    subject,
+    body: [
+      `Hi ${firstName(o.customerName)},`,
+      "",
+      line,
+      "",
+      "If you need a different time, reply to this note or call the shop.",
+      "",
+      "Job tracker:",
+      o.trackingUrl,
+      "",
+      o.shop.name,
+      o.shop.phone ?? "",
+    ].join("\n").trim(),
+  };
+}

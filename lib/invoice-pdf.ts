@@ -21,6 +21,7 @@ export interface InvoiceDoc {
   notes: string;
   lines: { description: string; detail?: string; qty: number; unit: number }[];
   trackingUrl: string;
+  paymentLink: string;
 }
 
 /** Invoice as the owner sees it (full contact details). */
@@ -32,6 +33,7 @@ export function invoiceDocFromDb(db: DB, inv: Invoice, job: Job, origin: string)
     customerName: job.customer_name, customerContact: job.customer_contact, jobTitle: job.title, notes: job.notes,
     lines: [{ description: job.title, detail: "Labor, materials & service as quoted", qty: 1, unit: Number(inv.amount) }],
     trackingUrl: trackUrl(job.tracking_token, origin),
+    paymentLink: s.payment_link ?? "",
   };
 }
 
@@ -44,6 +46,7 @@ export function invoiceDocFromTracker(v: TrackerView, token: string, origin: str
     customerName: v.customer_name, customerContact: "", jobTitle: v.title, notes: v.note,
     lines: [{ description: v.title, detail: "Labor, materials & service as quoted", qty: 1, unit: v.invoice.amount }],
     trackingUrl: trackUrl(token, origin),
+    paymentLink: v.payment_link ?? "",
   };
 }
 
@@ -169,7 +172,12 @@ export async function buildInvoicePdf(d: InvoiceDoc): Promise<Blob> {
   try { qr = await QRCode.toDataURL(d.trackingUrl, { margin: 1, width: 240, errorCorrectionLevel: "M", color: { dark: "#132238", light: "#ffffff" } }); } catch { qr = null; }
   if (qr) doc.addImage(qr, "PNG", R - 70, fyTop + 12, 70, 70);
   text("PAYMENT", M, fyTop + 24, { size: 8, bold: true, color: MUTED });
-  text(paid ? "Payment received. Thank you for your business." : "Pay by card, Zelle, check or cash. Questions? Reply to this invoice or call us.", M, fyTop + 38, { size: 9.5, max: R - M - 90 });
+  const payLine = paid
+    ? "Payment received. Thank you for your business."
+    : d.paymentLink
+      ? `Pay online: ${d.paymentLink}`
+      : "Payment link: ask the shop for a pay link, or pay by card, Zelle, check, or cash.";
+  text(payLine, M, fyTop + 38, { size: 9.5, max: R - M - 90 });
   text("TRACK YOUR JOB LIVE", M, fyTop + 60, { size: 8, bold: true, color: MUTED });
   doc.setTextColor(r, g, b); doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
   doc.textWithLink(d.trackingUrl, M, fyTop + 73, { url: d.trackingUrl, maxWidth: R - M - 90 });

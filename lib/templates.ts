@@ -170,13 +170,18 @@ export function reviewAskEmail(o: { shop: Pick<Shop, "name" | "phone" | "review_
   };
 }
 
-export function dayBeforeEmail(o: { shop: Pick<Shop, "name" | "phone">; customerName: string; jobTitle: string; when: string; trackingUrl: string }): EmailTemplate {
+export function dayBeforeEmail(o: { shop: Pick<Shop, "name" | "phone">; customerName: string; jobTitle: string; when: string; dayLabel: string; trackingUrl: string }): EmailTemplate {
+  const named = o.dayLabel !== "today" && o.dayLabel !== "tomorrow";
+  const subject = named ? `Reminder: ${o.jobTitle} on ${o.dayLabel}` : `Reminder: ${o.jobTitle} is ${o.dayLabel}`;
+  const line = named
+    ? `This is a reminder that ${o.shop.name} is scheduled for ${o.jobTitle} on ${o.dayLabel} (${o.when}).`
+    : `This is a reminder that ${o.shop.name} is scheduled for ${o.jobTitle} ${o.dayLabel} (${o.when}).`;
   return {
-    subject: `Reminder: ${o.jobTitle} is tomorrow`,
+    subject,
     body: [
       `Hi ${firstName(o.customerName)},`,
       "",
-      `This is a reminder that ${o.shop.name} is scheduled for ${o.jobTitle} on ${o.when}.`,
+      line,
       "",
       "If you need a different time, reply to this note or call the shop.",
       "",

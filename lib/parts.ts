@@ -20,6 +20,10 @@ const PART_HINTS: { words: string[]; description: string; quantity: number }[] =
   { words: ["screw", "screws", "bracket"], description: "Structural screws & brackets", quantity: 12 },
   { words: ["rust", "rusty", "rusted"], description: "Rust primer", quantity: 1 },
   { words: ["condensate", "drain"], description: "PVC, pan & float switch", quantity: 1 },
+  { words: ["fence"], description: "Cedar fence pickets", quantity: 3 },
+  { words: ["fence"], description: "Fence rail", quantity: 1 },
+  { words: ["fence"], description: "Cedar pickets & rails", quantity: 1 },
+  { words: ["fence"], description: "Posts, concrete & stain", quantity: 1 },
 ];
 
 function tokens(s: string): string[] {
@@ -105,6 +109,20 @@ export function draftPartsList(db: Pick<DB, "shop" | "materials">, job: Pick<Job
       source: hit ? hit.source : "unpriced",
       source_note: hit ? hit.source_note : "No price in the shop's rate card, past materials, or receipts",
     });
+  }
+  if (!lines.length) {
+    for (const item of db.shop.parts_catalog ?? []) {
+      if (!strongMatch(text, item.name) || seen.has(item.name.toLowerCase())) continue;
+      seen.add(item.name.toLowerCase());
+      lines.push({
+        id: uid(),
+        description: item.name,
+        quantity: 1,
+        unit_price: Number(item.unit_price),
+        source: "rate_card",
+        source_note: `Shop rate card · ${item.name}`,
+      });
+    }
   }
   if (!lines.length) {
     lines.push({

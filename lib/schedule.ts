@@ -44,6 +44,21 @@ export function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
+function startOfDay(ms: number): number {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+/** today, tomorrow, or the named date when the visit is further out. */
+export function visitDayLabel(scheduledAt: string, nowMs: number): string {
+  const visit = Date.parse(scheduledAt);
+  if (!Number.isFinite(visit)) return formatWhen(scheduledAt);
+  const days = Math.round((startOfDay(visit) - startOfDay(nowMs)) / 86_400_000);
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  return new Date(visit).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+}
+
 export function toLocalInput(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);

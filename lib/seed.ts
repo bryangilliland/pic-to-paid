@@ -4,9 +4,8 @@ import { rateCardEstimate } from "./estimator";
 import { scheduleReminders } from "./reminders";
 import { classifyIntake } from "./intake";
 import { draftPartsList } from "./parts";
-import { DEFAULT_DURATION_MIN } from "./schedule";
+import { DEFAULT_DURATION_MIN, formatWhen, visitDayLabel } from "./schedule";
 import { DEFAULT_BRAND, DEFAULT_TAGLINE, confirmationEmail, dayBeforeEmail, invoiceDraftEmail, invoiceVars, newToken, quoteDraftEmail, render, reviewAskEmail, templatesOf, trackUrl } from "./templates";
-import { formatWhen } from "./schedule";
 
 export const DEMO_SLUG = "fort-worth-craft";
 
@@ -142,6 +141,7 @@ export function seedDemo(now = Date.now()): DB {
   const maria = leads.find((l) => l.customer_name === "Maria Delgado")!;
   trailer.parts_list = draftPartsList(dbDraft, trailer, null);
   porch.parts_list = draftPartsList(dbDraft, porch, null);
+  fence.parts_list = draftPartsList(dbDraft, fence, null);
 
   const qEmail = quoteDraftEmail({ shop, customerName: trailer.customer_name, jobTitle: trailer.title, amount: trailer.quote_amount, trackingUrl: trackUrl(trailer.tracking_token) });
   drafts.push({
@@ -170,7 +170,7 @@ export function seedDemo(now = Date.now()): DB {
   });
 
   if (porch.scheduled_at) {
-    const em = dayBeforeEmail({ shop, customerName: porch.customer_name, jobTitle: porch.title, when: formatWhen(porch.scheduled_at), trackingUrl: trackUrl(porch.tracking_token) });
+    const em = dayBeforeEmail({ shop, customerName: porch.customer_name, jobTitle: porch.title, when: formatWhen(porch.scheduled_at), dayLabel: visitDayLabel(porch.scheduled_at, now), trackingUrl: trackUrl(porch.tracking_token) });
     drafts.push({
       id: uid(), shop_id: shop.id, lead_id: null, job_id: porch.id, invoice_id: null, kind: "day_before",
       to_name: porch.customer_name, to_contact: porch.customer_contact, ...em, tracking_token: porch.tracking_token,
@@ -178,6 +178,6 @@ export function seedDemo(now = Date.now()): DB {
     });
   }
 
-  void maria; void fence;
+  void maria;
   return { version: 3, shop, leads, jobs, time_entries, materials, invoices, payments, reminders, messages, drafts, clock_offset_days: 0 };
 }

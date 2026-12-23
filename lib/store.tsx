@@ -10,7 +10,7 @@ import { balanceOf } from "./metrics";
 import { cloudConfigured, loadCloud, persistOps, backend } from "./cloud";
 import { classifyIntake } from "./intake";
 import { draftPartsList } from "./parts";
-import { DEFAULT_DURATION_MIN, formatWhen } from "./schedule";
+import { DEFAULT_DURATION_MIN, formatWhen, visitDayLabel } from "./schedule";
 import { hydrateDb } from "./hydrate";
 import { rateCardEstimate } from "./estimator";
 
@@ -87,8 +87,20 @@ function saveDemo(db: DB) {
   try { localStorage.setItem(DEMO_KEY, JSON.stringify(db)); } catch { /* storage full: keep in memory */ }
 }
 
+/** Keep pending visit reminders aligned with today / tomorrow / the named date. */
+function refreshDayBeforeDrafts(tx: Tx) {
+  for (const d of tx.d.drafts) {
+    if (d.kind !== "day_before" || d.status !== "pending" || !d.job_id) continue;
+    const job = tx.d.jobs.find((j) => j.id === d.job_id);
+    if (!job?.scheduled_at) continue;
+    const em = dayBeforeEmail({ shop: tx.d.shop, customerName: job.customer_name, jobTitle: job.title, when: formatWhen(job.scheduled_at), dayLabel: visitDayLabel(job.scheduled_at, tx.now), trackingUrl: trackUrl(job.tracking_token) });
+    if (em.subject !== d.subject || em.body !== d.body) tx.put("drafts", { ...d, ...em });
+  }
+}
+
 /** Run the reminder scheduler over a draft (same rules as the EventBridge Lambda). Day-before notes stay drafts. */
 function runScheduler(tx: Tx): number {
+  refreshDayBeforeDrafts(tx);
   let sent = 0;
   for (const r of tx.d.reminders) {
     const inv = tx.d.invoices.find((i) => i.id === r.invoice_id);
@@ -248,7 +260,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const next = { ...j, scheduled_at: scheduledAt, duration_minutes: durationMinutes && durationMinutes > 0 ? durationMinutes : (j.duration_minutes || DEFAULT_DURATION_MIN) };
           tx.put("jobs", next);
           if (scheduledAt) {
-            const em = dayBeforeEmail({ shop: tx.d.shop, customerName: next.customer_name, jobTitle: next.title, when: formatWhen(scheduledAt), trackingUrl: trackUrl(next.tracking_token) });
+            const em = dayBeforeEmail({ shop: tx.d.shop, customerName: next.customer_name, jobTitle: next.title, when: formatWhen(scheduledAt), dayLabel: visitDayLabel(scheduledAt, tx.now), trackingUrl: trackUrl(next.tracking_token) });
             putDraft(tx, { id: uid(), shop_id: tx.d.shop.id, lead_id: next.lead_id, job_id: next.id, invoice_id: null, kind: "day_before", to_name: next.customer_name, to_contact: next.customer_contact, ...em, tracking_token: next.tracking_token, status: "pending", created_at: new Date(tx.now).toISOString(), decided_at: null });
           }
         });
